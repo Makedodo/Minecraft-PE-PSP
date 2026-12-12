@@ -39,6 +39,7 @@ extern bool g_quitAfterSave;
 void playerRespawn();
 
 void releaseWorldAndPlayer();
+void unloadWorldForTravel();
 void quitToMenuNoSave(MenuState& s);
 
 #endif

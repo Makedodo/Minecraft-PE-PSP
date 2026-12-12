@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "world/level/mob_spawner.h"
 #include "world/level/level.h"
 #include "world/level/world.h"
@@ -37,6 +38,10 @@ static const SpawnEntry MONSTER_TABLE[] = {
 static const int MONSTER_COUNT = (int)(sizeof(MONSTER_TABLE) / sizeof(MONSTER_TABLE[0]));
 
 static const int MONSTER_TOTAL_WEIGHT = 30;
+
+static const SpawnEntry NETHER_TABLE[] = {
+    { EntityTypes::IdPigZombie, MONSTER_TOTAL_WEIGHT, 2, 4 },
+};
 
 static const int MIN_SPAWN_DISTANCE = 24;
 
@@ -199,7 +204,9 @@ static void spawnMonsters(Level* level) {
                 if (level->getNearestPlayer(xx, yy, zz, (float)MIN_SPAWN_DISTANCE)) continue;
 
                 if (!type) {
-                    type = &pickWeighted(MONSTER_TABLE, MONSTER_COUNT, MONSTER_TOTAL_WEIGHT, s_rng);
+                    type = Dimension::current() == Dimension::NETHER
+                         ? &NETHER_TABLE[0]
+                         : &pickWeighted(MONSTER_TABLE, MONSTER_COUNT, MONSTER_TOTAL_WEIGHT, s_rng);
 
                     int typeMax = (int)(1.5f * type->weight * MobCategory::monster.maxPerLevel)
                                   / MONSTER_TOTAL_WEIGHT;
@@ -227,7 +234,7 @@ void populateInitial(Level* level) {
 
     if (!level->player || level->player->inventory->isCreative()) return;
 
-    if (!activeLevelSource().spawnsMobs()) return;
+    if (!activeLevelSource().spawnsMobs() || Dimension::current() != Dimension::OVERWORLD) return;
 
     s_rng.setSeed(worldSeed());
     const float CREATURE_PROBABILITY = 0.08f;
@@ -287,7 +294,7 @@ void tick(Level* level, bool spawnEnemies, bool spawnFriendlies) {
 
     if (!activeLevelSource().spawnsMobs()) return;
 
-    if (spawnFriendlies) spawnCreatures(level);
+    if (spawnFriendlies && Dimension::current() == Dimension::OVERWORLD) spawnCreatures(level);
     if (spawnEnemies)    spawnMonsters(level);
 }
 

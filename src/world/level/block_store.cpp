@@ -133,6 +133,28 @@ void blockColumnGet(const World* w, int x, int z, unsigned char* out128) {
     }
 }
 
+void blockChunkCompact(World* w, int cx, int cz) {
+    if (!worldReady(w, cx * 16, cz * 16)) return;
+    for (int y0 = 0; y0 < WORLD_H; y0 += SECTION_SY) {
+        BlockSection* s = &w->bsec[bsSection(w, cx * 16, y0, cz * 16)];
+        if (!s->page) continue;
+        const unsigned char first = worldBlock(w, cx * 16, y0, cz * 16);
+        bool same = true;
+        for (int i = 0; same && i < BS_CELLS; i++) {
+            const unsigned char id = s->palN ? s->pal[(s->page[i >> 1] >> ((i & 1) << 2)) & 0x0F]
+                                             : s->page[i];
+            same = (id == first);
+        }
+        if (!same) continue;
+        w->blockPages--;
+        w->blockPageBytes -= s->palN ? BS_PAL_PAGE : BS_CELLS;
+        free(s->page);
+        s->page = 0;
+        s->palN = 0;
+        s->uniform = first;
+    }
+}
+
 void blockColumnPut(World* w, int x, int z, const unsigned char* in128) {
     if (!worldReady(w, x, z)) return;
 

@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "client/skin/skin_pack.h"
 #include "client/renderer/render.h"
 #include "platform/dcache.h"
@@ -192,6 +193,12 @@ float g_camYawNow = 0.0f;
 static float g_camPitchNow = 0.0f;
 
 static void updateDayColors(float alpha) {
+    if (Dimension::current() != Dimension::OVERWORLD) {
+        // ABGR: dark red for the Nether, near-black purple for the End.
+        g_skyColorNow = (Dimension::current() == Dimension::NETHER) ? 0xFF080830u : 0xFF180A10u;
+        g_skyDomeColorNow = g_voidColorNow = g_skyColorNow;
+        return;
+    }
     float td = worldTimeOfDay(g_world.dayTime, alpha);
     float c = cosf(td * 2.0f * 3.14159265f);
 
@@ -1271,6 +1278,25 @@ static void isoMapProgress(int pct) {
     sceDisplayWaitVblankStart();
 }
 
+// Loads the dimension recorded in level.dat, or the one being travelled to.
+static bool s_justTravelled = false;
+static bool loadSavedWorld(World* w, const char* dir) {
+    const bool travelling = Dimension::pending();
+    Dimension::set(travelling ? Dimension::target() : LevelStorage::readDimension(dir));
+
+    long s2; int gt;
+    if (!LevelStorage::load(w, dir, &s2, &gt)) { Dimension::cancel(); return false; }
+
+    if (travelling) {
+        Dimension::arrive(w);
+        LevelStorage::markPlayerPosValid();
+        // Saved once the inventory is back on the player: writing level.dat
+        // here would store an empty one.
+        s_justTravelled = true;
+    }
+    return true;
+}
+
 void gameRender(MenuState& s) {
 
     if (g_worldBuilt && g_isoMapRequested && !g_saveRequested && !g_photoPending) {
@@ -1318,6 +1344,8 @@ void gameRender(MenuState& s) {
         return;
     }
     static bool s_iconShotDone = false;
+    // Leaving a dimension starts with an ordinary save.
+    if (g_worldBuilt && Dimension::pending()) g_saveRequested = true;
     if (g_worldBuilt && g_saveRequested && !s_iconShotDone && !g_photoPending) {
         s_iconShotDone = true;
         const char* iconDir = LevelStorage::getActiveDir();
@@ -1386,6 +1414,11 @@ void gameRender(MenuState& s) {
                 quitToMenuNoSave(s);
                 s.screen = SCREEN_TITLE;
             }
+            else if (Dimension::pending()) {
+                // Unload everything; the loader below brings in the target.
+                unloadWorldForTravel();
+                g_genStage = GS_IDLE;
+            }
         }
         return;
     }
@@ -1453,11 +1486,12 @@ void gameRender(MenuState& s) {
             int thid = sceKernelCreateThread("terrain_gen", [](SceSize args, void* argp) -> int {
                 TerrainArgs* a = (TerrainArgs*)argp;
                 if (LevelStorage::hasSave(a->dir)) {
-                    long s2; int gt;
-
-                    if (!LevelStorage::load(a->w, a->dir, &s2, &gt)) g_worldAllocFailed = true;
+                    if (!loadSavedWorld(a->w, a->dir))
+                        g_worldAllocFailed = true;
                     g_loadedFromDisk = true;
                 } else {
+                    Dimension::cancel();
+                    Dimension::set(Dimension::OVERWORLD);
                     if (!worldInitTerrain(a->w, a->seed, a->worldType)) g_worldAllocFailed = true;
 
                     { int sx, sz, feetY; worldFindSpawn(a->w, &sx, &sz, &feetY);
@@ -1480,10 +1514,12 @@ void gameRender(MenuState& s) {
             } else {
 
                 if (LevelStorage::hasSave(tArgs.dir)) {
-                    long s2; int gt;
-                    if (!LevelStorage::load(&g_world, tArgs.dir, &s2, &gt)) g_worldAllocFailed = true;
+                    if (!loadSavedWorld(&g_world, tArgs.dir))
+                        g_worldAllocFailed = true;
                     g_loadedFromDisk = true;
                 } else {
+                    Dimension::cancel();
+                    Dimension::set(Dimension::OVERWORLD);
                     if (!worldInitTerrain(&g_world, seedVal, LevelStorage::getActiveWorldType()))
                         g_worldAllocFailed = true;
 
@@ -1558,7 +1594,7 @@ void gameRender(MenuState& s) {
                 int gamemode = (s.worldSelected >= 0 && s.worldSelected < s.worlds.count)
                              ? s.worlds.gameModes[s.worldSelected] : 1;
 
-                int forced = activeLevelSource().forcedGameType();
+                int forced = levelSourceFor(LevelStorage::getActiveWorldType()).forcedGameType();
                 if (forced >= 0) gamemode = forced;
                 gameModeInit(gamemode);
 
@@ -1566,6 +1602,8 @@ void gameRender(MenuState& s) {
                 itemHandSnapEquip();
 
                 if (freshWorld) MobSpawner::populateInitial(&g_level);
+
+                if (s_justTravelled) { s_justTravelled = false; g_saveRequested = true; }
             }
             return;
 
@@ -1840,12 +1878,14 @@ void gameRender(MenuState& s) {
         const bool eyeSubmerged = liquidEyeFog((int)floorf(px0), (int)floorf(py0),
                                                (int)floorf(pz0), &mN, &mF, &mC);
         skyBackdrop(eyeSubmerged ? mC : g_skyColorNow);
-        if (!eyeSubmerged) renderSky(px0, py0, pz0);
+        if (Dimension::current() == Dimension::OVERWORLD) {
+            if (!eyeSubmerged) renderSky(px0, py0, pz0);
 
-        renderSunOrMoon(a, true,  px0, py0, pz0);
-        renderSunOrMoon(a, false, px0, py0, pz0);
-        renderStars(a, px0, py0, pz0);
-        if (!eyeSubmerged) renderSkyVoid(px0, py0, pz0);
+            renderSunOrMoon(a, true,  px0, py0, pz0);
+            renderSunOrMoon(a, false, px0, py0, pz0);
+            renderStars(a, px0, py0, pz0);
+            if (!eyeSubmerged) renderSkyVoid(px0, py0, pz0);
+        }
         sceGumMatrixMode(GU_PROJECTION);
         sceGumPopMatrix();
 
@@ -1938,7 +1978,7 @@ void gameRender(MenuState& s) {
     guGlobalsCheck(GU_PHASE_ENTITY);
     profEnd(PROF_ENTITY);
 
-    if (g_worldBuilt && g_cloudMode) {
+    if (g_worldBuilt && g_cloudMode && Dimension::current() == Dimension::OVERWORLD) {
         loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, 0.0f, 0.0f, 0.0f);
         renderCloudPass(a, px0, py0, pz0);
         loadWorldView(ex, ey, ez, ctrX, ctrY, ctrZ, roll, g_relBaseX, g_relBaseY, g_relBaseZ);

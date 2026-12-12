@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "world/inventory/inventory.h"
 #include "world/item/tile_item.h"
 #include "world/item/item_instance.h"
@@ -203,7 +204,10 @@ bool FlintAndSteelItem::useOn(ItemInstance*, Player* player, World* w, int x, in
     int fx = x + kFaceNeighbor[face][0];
     int fy = y + kFaceNeighbor[face][1];
     int fz = z + kFaceNeighbor[face][2];
-    if (worldBlock(w, fx, fy, fz) == BLOCK_AIR && fireMayPlace(w, fx, fy, fz)) {
+    if (worldBlock(w, fx, fy, fz) == BLOCK_AIR && Dimension::tryLight(w, fx, fy, fz)) {
+        g_level.playSound(fx + 0.5f, fy + 0.5f, fz + 0.5f, "fire.ignite", 1.0f, 0.8f);
+    }
+    else if (worldBlock(w, fx, fy, fz) == BLOCK_AIR && fireMayPlace(w, fx, fy, fz)) {
         firePlace(w, fx, fy, fz);
 
         g_level.playSound(fx + 0.5f, fy + 0.5f, fz + 0.5f, "fire.ignite", 1.0f,

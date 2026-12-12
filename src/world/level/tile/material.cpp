@@ -70,7 +70,7 @@ const Material& materialOf(unsigned char id) {
 
         case BLOCK_TORCH: case BLOCK_LADDER: case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
             return Material::decoration;
-        case BLOCK_GLASS: case BLOCK_GLOWSTONE: case BLOCK_GLASS_PANE:
+        case BLOCK_GLASS: case BLOCK_GLOWSTONE: case BLOCK_GLASS_PANE: case BLOCK_PORTAL:
             return Material::glass;
         case BLOCK_TNT:
             return Material::explosive;

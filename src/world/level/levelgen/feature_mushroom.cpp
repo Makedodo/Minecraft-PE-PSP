@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "world/level/levelgen/features.h"
 #include "world/level/levelgen/mcpegen.h"
 #include "world/level/levelgen/Random.h"
@@ -28,6 +29,7 @@ void mushroomFeature(World* w, Random& random, int x, int y, int z, unsigned cha
 }
 
 void worldPlaceMushrooms(World* w) {
+    if (Dimension::current() != Dimension::OVERWORLD) { g_pendingMushrooms.clear(); return; }
     for (size_t i = 0; i < g_pendingMushrooms.size(); i++) {
         const PendingMushroom& m = g_pendingMushrooms[i];
         if (worldBlock(w, m.x, m.y, m.z) != BLOCK_AIR) continue;

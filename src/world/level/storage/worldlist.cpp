@@ -214,12 +214,7 @@ bool worldListCreate(WorldList* list, const char* inName, char* outName, int gam
     return true;
 }
 
-bool worldListDelete(WorldList* list, int index) {
-    if (index < 0 || index >= list->count)
-        return false;
-
-    char dirRel[320];
-    snprintf(dirRel, sizeof(dirRel), "saves/%s", list->names[index]);
+static void deleteFiles(const char* dirRel) {
     char dirFull[320];
     snprintf(dirFull, sizeof(dirFull), "%s", savePath(dirRel));
 
@@ -238,7 +233,21 @@ bool worldListDelete(WorldList* list, int index) {
         }
         sceIoDclose(d);
     }
-    sceIoRmdir(dirFull);
+    sceIoRmdir(savePath(dirRel));
+}
+
+bool worldListDelete(WorldList* list, int index) {
+    if (index < 0 || index >= list->count)
+        return false;
+
+    char dirRel[320];
+    snprintf(dirRel, sizeof(dirRel), "saves/%s", list->names[index]);
+    const char* const sub[] = { "/DIM-1", "/DIM1", "" };
+    for (int i = 0; i < 3; i++) {
+        char rel[336];
+        snprintf(rel, sizeof(rel), "%s%s", dirRel, sub[i]);
+        deleteFiles(rel);
+    }
 
     for (int i = index; i < list->count - 1; i++) {
         strcpy(list->names[i], list->names[i + 1]);

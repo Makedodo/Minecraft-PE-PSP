@@ -219,7 +219,9 @@ OBJS = \
 	src/world/level/levelgen/feature_spring.o \
 	src/world/level/levelgen/feature_lake.o \
 	src/world/level/levelgen/feature_snow.o \
-	src/world/level/levelgen/caves.o
+	src/world/level/levelgen/caves.o \
+	src/world/level/dimension/dimension.o \
+	src/world/level/dimension/dimension_gen.o
 
 INCDIR = src
 # -MMD -MP: gcc writes a .d file next to every .o listing the headers that

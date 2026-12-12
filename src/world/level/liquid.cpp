@@ -16,7 +16,8 @@ extern Level g_level;
 #include "util/prof.h"
 
 bool liquidStopsWater(unsigned char id) {
-    return id == BLOCK_REEDS || isSign(id) || isLadder(id) || id == BLOCK_DOOR_WOOD;
+    return id == BLOCK_REEDS || isSign(id) || isLadder(id) || id == BLOCK_DOOR_WOOD ||
+           id == BLOCK_PORTAL;
 }
 
 static bool isWaterBlocking(const World* w, int x, int y, int z) {

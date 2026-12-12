@@ -93,6 +93,20 @@ next to the EBOOT.
 Keep `EBOOT.PBP` and `data/` together; textures and sounds load from `data/`
 next to the EBOOT.
 
+## Nether and End
+
+| To get there | Build this |
+|---|---|
+| Nether | an obsidian frame (inside 2x3 up to 8x8, corners optional), lit with flint and steel; stand in it for 4 seconds |
+| End | 12 glowstone blocks around a flat 3x3 hole, flint and steel inside the ring; step in |
+
+The End's way home is the portal in the middle of the island. Dying in either
+place respawns you in the overworld. Each dimension is saved in its own folder
+inside the world (`DIM-1/`, `DIM1/`).
+
+Not included: ghasts, blazes, endermen and the Ender Dragon. The Nether spawns
+zombie pigmen only, and the End uses sandstone where Java Edition has End stone.
+
 ## World border
 
 Worlds have a fixed size, and past their edge the port draws what Legacy Console

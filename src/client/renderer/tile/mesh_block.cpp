@@ -550,7 +550,8 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
                 (id == BLOCK_TOPSNOW && nb == BLOCK_TOPSNOW) ||
                 (id == BLOCK_CACTUS && nb == BLOCK_CACTUS) ||
                 (id == BLOCK_GLASS && nb == BLOCK_GLASS) ||
-                (id == BLOCK_ICE && nb == BLOCK_ICE)) continue;
+                (id == BLOCK_ICE && nb == BLOCK_ICE) ||
+                (id == BLOCK_PORTAL && nb == BLOCK_PORTAL)) continue;
 
             if (out) {
                 int col, row; unsigned int tint;
@@ -817,7 +818,8 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 (id == BLOCK_TOPSNOW && nb == BLOCK_TOPSNOW) ||
                 (id == BLOCK_CACTUS && nb == BLOCK_CACTUS) ||
                 (id == BLOCK_GLASS && nb == BLOCK_GLASS) ||
-                (id == BLOCK_ICE && nb == BLOCK_ICE)) continue;
+                (id == BLOCK_ICE && nb == BLOCK_ICE) ||
+                (id == BLOCK_PORTAL && nb == BLOCK_PORTAL)) continue;
 
             int col, row; unsigned int tint;
             tileForBlock(id, blockData, f, &col, &row, &tint);

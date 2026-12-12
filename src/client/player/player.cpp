@@ -1,4 +1,5 @@
 
+#include "world/level/dimension/dimension.h"
 #include "client/player/player.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
@@ -77,6 +78,11 @@ void playerRespawn() {
     p->deathTime = 0; p->hurtTime = 0; p->invulnerableTime = 0;
     p->onFire = 0;
 
+    if (Dimension::current() != Dimension::OVERWORLD) {
+        Dimension::request(Dimension::OVERWORLD, Dimension::ARRIVE_SPAWN);
+        return;
+    }
+
     g_level.validateSpawn();
     int sx = p->hasRespawnPosition() ? p->respawnX : g_level.spawnX;
     int sy = p->hasRespawnPosition() ? p->respawnY : g_level.spawnY;
@@ -101,10 +107,23 @@ void releaseWorldAndPlayer() {
     g_worldBuilt = false;
 }
 
+void unloadWorldForTravel() {
+    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = false;
+    g_uiParentIsInventory = false;
+    chestClose();
+    signStopEdit();
+    g_deadScreen = false;
+    g_paused = false;
+    extern MiningState g_mining;
+    g_mining.active = false; g_mining.progress = 0.0f;
+    releaseWorldAndPlayer();
+}
+
 void quitToMenuNoSave(MenuState& s) {
     g_saveRequested = false;
     g_isoMapRequested = false;
     g_quitAfterSave = false;
+    Dimension::cancel();
     g_invOpen = false;
     g_craftOpen = false;
     g_armorOpen = false;
@@ -158,6 +177,7 @@ static void runTicks(MenuState& s, unsigned int btn, unsigned char lx, unsigned 
     for (int i = 0; i < ticks; i++) {
         profBegin(PROF_TPLAYER);
         if (g_level.player) g_level.player->aiStep(btn, lx, ly, rx, ry);
+        Dimension::tickPlayer();
         profEnd(PROF_TPLAYER);
 
         g_world.simTick = true;

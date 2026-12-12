@@ -1,4 +1,5 @@
 
+#include "world/level/dimension/dimension.h"
 #include "world/level/tile/tile.h"
 #include "world/level/tile/material.h"
 #include "world/level/tile/tiles.h"
@@ -463,6 +464,11 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
         case BLOCK_LAPIS_BLOCK:  *col = 0; *row = 9;  break;
         case BLOCK_SNOW_BLOCK:   *col = 2; *row = 4;  break;
         case BLOCK_NETHERRACK:   *col = 7; *row = 6;  break;
+        // Tinted ice: the atlas has no portal tile of its own.
+        case BLOCK_PORTAL:
+            *col = 3; *row = 4;
+            *tint = (data == Dimension::PORTAL_END) ? 0xFF302010u : 0xFFE030A0u;
+            break;
         case BLOCK_GLOWSTONE:    *col = 9; *row = 6;  break;
 
         case BLOCK_SPONGE:       *col = 0; *row = 3;  break;
@@ -549,6 +555,10 @@ struct BedTile : Tile { BedTile(unsigned char i) : Tile(i) {}
 
         if ((bdata & 4) && !p->isSleeping())
             worldSetData(w, bx, by, bz, (unsigned char)(bdata & ~4));
+        if (Dimension::current() != Dimension::OVERWORLD) {
+            guiChatMessage("You can't sleep here");
+            return true;
+        }
         int r = p->startSleepInBed(bx, by, bz);
         if (r == Player::BED_OK)
             worldSetData(w, bx, by, bz, (unsigned char)(worldData(w, bx, by, bz) | 4));
@@ -1242,7 +1252,7 @@ static bool rawSolidPhys(unsigned char id) {
 
     if (id == BLOCK_CACTUS) return false;
     if (id == BLOCK_TOPSNOW || id == BLOCK_TORCH) return false;
-    if (id == BLOCK_FIRE) return false;
+    if (id == BLOCK_FIRE || id == BLOCK_PORTAL) return false;
     if (isSign(id)) return false;
     if (id == BLOCK_LADDER) return false;
     if (isRail(id)) return false;
@@ -1266,7 +1276,7 @@ static bool rawCube(unsigned char id) {
     return true;
 }
 static bool rawOpaque(unsigned char id) {
-    return id != BLOCK_AIR && !isLiquidId(id) && id != BLOCK_ICE &&
+    return id != BLOCK_AIR && id != BLOCK_PORTAL && !isLiquidId(id) && id != BLOCK_ICE &&
            id != BLOCK_LEAVES && id != BLOCK_GLASS && id != BLOCK_SAPLING && !isPane(id) &&
            !isCrossShaped(id) && id != BLOCK_CACTUS && id != BLOCK_TOPSNOW && id != BLOCK_REEDS &&
            !isSlab(id) && !isStairs(id) && id != BLOCK_FENCE && id != BLOCK_LADDER && id != BLOCK_TORCH &&
@@ -1281,7 +1291,7 @@ static bool rawReplaceable(unsigned char id) {
            id == BLOCK_TALLGRASS || id == BLOCK_FIRE;
 }
 static int rawLightOpacity(unsigned char id) {
-    if (id == BLOCK_AIR || id == BLOCK_INVISIBLE_BEDROCK) return 0;
+    if (id == BLOCK_AIR || id == BLOCK_INVISIBLE_BEDROCK || id == BLOCK_PORTAL) return 0;
     if (isWaterId(id) || id == BLOCK_ICE) return 3;
     if (isLavaId(id)) return 15;
 
@@ -1299,6 +1309,7 @@ static int rawLightOpacity(unsigned char id) {
 static int rawLightEmit(unsigned char id) {
     if (isLavaId(id) || id == BLOCK_GLOWSTONE || id == BLOCK_FIRE) return 15;
     if (id == BLOCK_TORCH) return 14;
+    if (id == BLOCK_PORTAL) return 11;
     if (id == BLOCK_GLOWING_OBSIDIAN) return 13;
 
     if (id == BLOCK_ORE_REDSTONE_LIT) return 9;
@@ -1551,9 +1562,30 @@ static int shapeOf(unsigned char id) {
     return SHAPE_CUBE;
 }
 
+// Vanishes when its obsidian frame is broken. The End portal needs no frame.
+struct PortalTile : Tile { PortalTile(unsigned char i) : Tile(i) {}
+    void neighborChanged(World* w, int x, int y, int z) {
+        const unsigned char data = worldData(w, x, y, z);
+        if (data == Dimension::PORTAL_END) return;
+        const int ax = (data == Dimension::PORTAL_X) ? 1 : 0, az = 1 - ax;
+        const unsigned char n[4] = {
+            worldBlock(w, x - ax, y, z - az), worldBlock(w, x + ax, y, z + az),
+            worldBlock(w, x, y - 1, z),       worldBlock(w, x, y + 1, z) };
+        for (int i = 0; i < 4; i++) {
+            if (n[i] == BLOCK_PORTAL || n[i] == BLOCK_OBSIDIAN) continue;
+            worldSetBlockAndData(w, x, y, z, BLOCK_AIR, 0);
+            worldRebuildAroundNow(w, x, y, z);
+            worldNotifyNeighborsChanged(w, x, y, z);
+            return;
+        }
+    }
+    int getResourceCount(int, Random&) { return 0; }
+};
+
 static Tile* makeTile(unsigned char id) {
 
     switch (id) {
+        case BLOCK_PORTAL:   return new PortalTile(id);
         case BLOCK_FARMLAND: return new FarmTile(id);
         case BLOCK_SAND: case BLOCK_GRAVEL: return new HeavyTile(id);
         case BLOCK_COBWEB:                  return new WebTile(id);

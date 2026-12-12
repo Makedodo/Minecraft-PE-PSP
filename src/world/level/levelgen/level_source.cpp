@@ -5,6 +5,9 @@
 #include "world/level/levelgen/gen_features.h"
 #include "world/level/storage/level_storage.h"
 
+#include "world/level/dimension/dimension.h"
+#include "world/level/dimension/dimension_gen.h"
+
 #include <cstring>
 
 void LevelSource::edgeColumn(unsigned char* col, int* skyFromY) const {
@@ -91,6 +94,51 @@ public:
     const char* label() const { return "Sky"; }
 };
 
+// Everything the Nether and the End share.
+class OtherLevelSource : public LevelSource {
+public:
+    void buildTerrain(World* w, long ) { worldGenerateWindow(w); }
+    void buildChunk(World* w, int cx, int cz) {
+        unsigned char col[WORLD_H];
+        const long seed = LevelStorage::getActiveSeed();
+        for (int gz = cz * CHUNK_SZ; gz < cz * CHUNK_SZ + CHUNK_SZ; gz++)
+            for (int gx = cx * CHUNK_SX; gx < cx * CHUNK_SX + CHUNK_SX; gx++) {
+                column(seed, gx, gz, col);
+                worldSlot(w, cx, cz)->unsaved = true;
+                blockColumnPut(w, gx, gz, col);
+                for (int y = 0; y < WORLD_H; y++)
+                    if (col[y] == BLOCK_PORTAL)
+                        worldSetDataNoUpdate(w, gx, y, gz, Dimension::PORTAL_END);
+            }
+        blockChunkCompact(w, cx, cz);
+    }
+    virtual void column(long seed, int x, int z, unsigned char* col) = 0;
+    void edgeColumn(unsigned char* col, int* skyFromY) const {
+        std::memset(col, BLOCK_AIR, WORLD_H);
+        *skyFromY = 0;
+    }
+    bool supportsGenFeatures() const { return false; }
+    bool worldTypeHasBedrockFog() const { return false; }
+    float clearColorScale() const { return 1.0f; }
+    float horizonHeight() const { return 0.0f; }
+};
+
+class NetherLevelSource : public OtherLevelSource {
+public:
+    void column(long seed, int x, int z, unsigned char* col) { netherColumn(seed, x, z, col); }
+    const char* label() const { return "Nether"; }
+};
+
+class EndLevelSource : public OtherLevelSource {
+public:
+    void column(long seed, int x, int z, unsigned char* col) { endColumn(seed, x, z, col); }
+    bool spawnsMobs() const { return false; }
+    const char* label() const { return "End"; }
+};
+
+NetherLevelSource s_nether;
+EndLevelSource    s_end;
+
 RandomLevelSource s_random;
 FlatLevelSource   s_flat;
 SkyLevelSource    s_sky;
@@ -105,6 +153,10 @@ LevelSource& levelSourceFor(int worldType) {
 }
 
 void activeBorderColumn(unsigned char* col, int* skyFromY) {
+    if (Dimension::current() != Dimension::OVERWORLD) {
+        activeLevelSource().edgeColumn(col, skyFromY);
+        return;
+    }
 
     switch (LevelStorage::getActiveBorder()) {
         case LevelStorage::WORLD_BORDER_OCEAN:     levelSourceFor(WORLD_TYPE_OLD).edgeColumn(col, skyFromY);  return;
@@ -115,5 +167,7 @@ void activeBorderColumn(unsigned char* col, int* skyFromY) {
 }
 
 LevelSource& activeLevelSource() {
+    if (Dimension::current() == Dimension::NETHER) return s_nether;
+    if (Dimension::current() == Dimension::END)    return s_end;
     return levelSourceFor(LevelStorage::getActiveWorldType());
 }

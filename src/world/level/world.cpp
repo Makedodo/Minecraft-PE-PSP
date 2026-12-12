@@ -1,4 +1,5 @@
 
+#include "world/level/dimension/dimension.h"
 #include "world/level/world.h"
 #include "world/level/storage/chunk_storage.h"
 #include "world/level/chunk/chunk_cache.h"
@@ -37,6 +38,7 @@ float worldTimeOfDay(long dayTime, float a) {
 }
 
 static int calcSkyDarken(long dayTime) {
+    if (Dimension::current() == Dimension::END) return 3;
     float td = worldTimeOfDay(dayTime, 1.0f);
     float br = 1.0f - (cosf(td * 2.0f * 3.14159265f) * 2.0f + 0.5f);
     if (br < 0.0f) br = 0.0f;

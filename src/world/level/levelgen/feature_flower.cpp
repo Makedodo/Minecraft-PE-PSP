@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "world/level/levelgen/features.h"
 #include "world/level/levelgen/mcpegen.h"
 #include "world/level/levelgen/Random.h"
@@ -84,6 +85,7 @@ void pumpkinFeature(World* w, Random& random, int x, int y, int z) {
 }
 
 void worldPlaceFlowers(World* w) {
+    if (Dimension::current() != Dimension::OVERWORLD) { g_pendingFlowers.clear(); return; }
     for (size_t i = 0; i < g_pendingFlowers.size(); i++) {
         const PendingFlower& f = g_pendingFlowers[i];
 

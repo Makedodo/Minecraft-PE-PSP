@@ -1,4 +1,5 @@
 
+#include "world/level/dimension/dimension.h"
 #include "world/item/bucket_item.h"
 #include "world/item/item_instance.h"
 #include "world/entity/player.h"
@@ -30,6 +31,11 @@ bool BucketItem::emptyBucket(World* world, int type, int x, int y, int z) {
     if (old != BLOCK_AIR && materialOf(old).isSolid()) return false;
 
     if (liquidStopsWater(old)) return false;
+
+    if (isWaterId((unsigned char)type) && Dimension::current() == Dimension::NETHER) {
+        g_level.playSound(x + 0.5f, y + 0.5f, z + 0.5f, "random.fizz", 0.5f, 2.6f);
+        return true;
+    }
 
     worldSetBlockAndData(world, x, y, z, (unsigned char)type, 0);
     worldScheduleTick(world, x, y, z, (unsigned char)type,

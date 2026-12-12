@@ -1,3 +1,4 @@
+#include "world/level/dimension/dimension.h"
 #include "world/level/storage/level_storage.h"
 #include "platform/power.h"
 #include "world/level/level.h"
@@ -230,6 +231,7 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     CompoundTag root;
     root.putLong("RandomSeed", (long long)seed);
     root.putInt("GameType", gameType);
+    root.putInt("Dimension", Dimension::current());
 
     root.putInt("SpawnX", g_level.spawnX);
     root.putInt("SpawnY", g_level.spawnY);
@@ -471,14 +473,27 @@ bool save(World* w, const char* absDir, long seed, int gameType, const char* lev
             for (int si = 0; si < N_SECTIONS; si++) w->chunks[i].sec[si].dirty = true;
         }
     }
-    chunkStorageInit(absDir);
+    char dimDir[360];
+    Dimension::folder(absDir, Dimension::current(), dimDir, sizeof(dimDir));
+    chunkStorageInit(dimDir);
     saveChunks(w, !fullSave);
     bool ok = saveLevelDat(w, absDir, seed, gameType, levelName);
-    saveEntities(w, absDir);
+    saveEntities(w, dimDir);
     return ok;
 }
 
 bool loadedValidPlayerPos() { return g_loadedPlayerPos; }
+void markPlayerPosValid() { g_loadedPlayerPos = true; }
+
+int readDimension(const char* absDir) {
+    int dim = 0;
+    if (CompoundTag* tag = readDatFile(absDir, "level.dat", 8)) {
+        if (tag->contains("Dimension")) dim = tag->getInt("Dimension");
+        tag->deleteChildren();
+        delete tag;
+    }
+    return dim;
+}
 
 void applyLoadedHotbar() {
     if (!g_level.player->inventory->isCreative()) {
@@ -523,7 +538,9 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
     if (levelSourceFor(s_activeWorldType).supportsGenFeatures())
         worldGenInit(outSeed ? *outSeed : 0, s_activeGenMask);
 
-    chunkStorageInit(absDir);
+    char dimDir[360];
+    Dimension::folder(absDir, Dimension::current(), dimDir, sizeof(dimDir));
+    chunkStorageInit(dimDir);
 
     loadChunks(w, Mth::floor(g_level.player->x) >> 4, Mth::floor(g_level.player->z) >> 4);
     g_terrainProgress = 60;
@@ -535,7 +552,7 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
     w->lightReady = true;
 
     worldUpdateSkyDarken(w);
-    loadEntities(w, absDir);
+    loadEntities(w, dimDir);
     return true;
 }
 

@@ -262,6 +262,8 @@ bool blockPut(World* w, int x, int y, int z, unsigned char id);
 
 void blockColumnGet(const World* w, int x, int z, unsigned char* out128);
 void blockColumnPut(World* w, int x, int z, const unsigned char* in128);
+// Frees the pages of a chunk's sections that hold a single block type.
+void blockChunkCompact(World* w, int cx, int cz);
 unsigned int blockBytes(const World* w);
 
 void blockStats(const World* w, int* uniform, int* paletted, int* raw);

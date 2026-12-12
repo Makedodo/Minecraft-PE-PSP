@@ -1,4 +1,5 @@
 
+#include "world/level/dimension/dimension.h"
 #include "world/level/chunk/chunk.h"
 #include "world/level/tile/tiles.h"
 
@@ -20,6 +21,9 @@ void chunkInitBrightRamp(void) {
         float b = ((1.0f - v) / (v * 3.0f + 1.0f)) * (1.0f - amb) + amb * 3.0f;
         if (b > 1.0f) b = 1.0f;
         if (b < 0.0f) b = 0.0f;
+
+        // The Nether has no sky, so it gets a floor of ambient light.
+        if (Dimension::current() == Dimension::NETHER) b = 0.3f + b * 0.7f;
 
         b = brightGammaApply(b, g_brightGamma);
         unsigned int c = (unsigned int)(b * 255.0f + 0.5f);
