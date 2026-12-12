@@ -51,7 +51,7 @@ bool     g_gameFrozen  = true;
 PSP_MODULE_INFO("MinecraftPSP", 0, 0, 1);
 PSP_MAIN_THREAD_ATTR(THREAD_ATTR_USER | THREAD_ATTR_VFPU);
 
-PSP_HEAP_SIZE_KB(-1024);
+PSP_HEAP_SIZE_KB(-2560);
 
 int g_pspIsGo = 0;
 static void detectPspGo(void) {

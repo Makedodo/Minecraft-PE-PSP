@@ -510,14 +510,23 @@ static void pump() {
 
 // ---- connection thread -----------------------------------------------------
 
+static int s_initStep = 0, s_initRet = 0;
+
 static bool netBringUp() {
     if (s_netUp) return true;
-    sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
-    sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
-    if (sceNetInit(128 * 1024, 42, 4 * 1024, 42, 4 * 1024) < 0) return false;
-    if (sceNetInetInit() < 0) return false;
-    if (sceNetApctlInit(0x8000, 48) < 0) return false;
-    if (sceNetResolverInit() < 0) return false;
+    int r;
+    s_initStep = 1; r = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    if (r < 0) { s_initRet = r; return false; }
+    s_initStep = 2; r = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    if (r < 0) { s_initRet = r; return false; }
+    s_initStep = 3; r = sceNetInit(0x20000, 0x2a, 0, 0x2a, 0);
+    if (r < 0) { s_initRet = r; return false; }
+    s_initStep = 4; r = sceNetInetInit();
+    if (r < 0) { s_initRet = r; return false; }
+    s_initStep = 5; r = sceNetApctlInit(0x10000, 48);
+    if (r < 0) { s_initRet = r; return false; }
+    s_initStep = 6; r = sceNetResolverInit();
+    if (r < 0) { s_initRet = r; return false; }
     s_netUp = true;
     return true;
 }
@@ -538,8 +547,16 @@ static bool wifiConnect() {
 
 static int netThread(SceSize, void*) {
     setMsg("Starting Wi-Fi...");
-    if (!netBringUp()) { setMsg("Network init failed"); s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
+    if (!netBringUp()) { s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
     if (!wifiConnect()) { setMsg("Wi-Fi connection failed (profile 1)"); s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
+
+    s_ring = (unsigned char*)malloc(RING);
+    s_raw  = (unsigned char*)malloc(PKT_MAX);
+    s_pkt  = (unsigned char*)malloc(PKT_MAX);
+    if (!s_ring || !s_raw || !s_pkt) {
+        free(s_ring); free(s_raw); free(s_pkt); s_ring = s_raw = s_pkt = 0;
+        setMsg("Out of memory"); s_state = FAILED; sceKernelExitDeleteThread(0); return 0;
+    }
 
     setMsg("Resolving...");
     struct in_addr ip;
@@ -626,13 +643,6 @@ void request(const char* host, int port, const char* name) {
     s_haveOrigin = false; s_compress = -1; s_dimension = 0; s_head = s_tail = 0;
     memset(s_remote, 0, sizeof(s_remote));
     wipeDir(savePath("saves/_net"));
-    s_ring = (unsigned char*)malloc(RING);
-    s_raw  = (unsigned char*)malloc(PKT_MAX);
-    s_pkt  = (unsigned char*)malloc(PKT_MAX);
-    if (!s_ring || !s_raw || !s_pkt) {
-        free(s_ring); free(s_raw); free(s_pkt); s_ring = s_raw = s_pkt = 0;
-        setMsg("Out of memory"); return;
-    }
     setMsg("Loading world...");
     s_state = REQUESTED;
 }
