@@ -169,6 +169,7 @@ static short guiBlockIcon(short id) {
         case BLOCK_SNOW_BLOCK: return 51;
         case BLOCK_TOPSNOW: return 52;
         case BLOCK_NETHERRACK: return 20;
+        case BLOCK_END_STONE: return 20;
 
         case BLOCK_BEDROCK: return 71;
         case BLOCK_GLOWSTONE: return 54;
@@ -617,6 +618,7 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_RAIL: return "Rail";
         case BLOCK_GOLDEN_RAIL: return "Powered Rail";
         case BLOCK_NETHERRACK: return "Netherrack";
+        case BLOCK_END_STONE: return "End Stone";
         case BLOCK_STAIRS_COBBLESTONE: return "Cobblestone Stairs";
         case BLOCK_STAIRS_PLANKS: return "Oak Stairs";
         case BLOCK_STAIRS_SPRUCE: return "Spruce Stairs";
@@ -887,6 +889,7 @@ const char* getBlockDescription(short id, unsigned char data) {
         case BLOCK_LOG: return "Chopped using an axe, and can be crafted into planks or used as a fuel.";
         case BLOCK_NETHER_BRICK: return "Construction block made from Nether bricks.";
         case BLOCK_NETHERRACK: return "Is a stone material from the Nether.";
+        case BLOCK_END_STONE: return "Is a stone material from the End.";
         case BLOCK_STAIRS_COBBLESTONE: case BLOCK_STAIRS_PLANKS: case BLOCK_STAIRS_BRICK:
         case BLOCK_STAIRS_SANDSTONE: case BLOCK_STAIRS_STONE_BRICK: case BLOCK_STAIRS_NETHER_BRICK:
         case BLOCK_STAIRS_QUARTZ:

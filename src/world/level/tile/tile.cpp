@@ -464,10 +464,10 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
         case BLOCK_LAPIS_BLOCK:  *col = 0; *row = 9;  break;
         case BLOCK_SNOW_BLOCK:   *col = 2; *row = 4;  break;
         case BLOCK_NETHERRACK:   *col = 7; *row = 6;  break;
-        // Tinted ice: the atlas has no portal tile of its own.
+        case BLOCK_END_STONE:    *col = 9; *row = 1;  break;
         case BLOCK_PORTAL:
-            *col = 3; *row = 4;
-            *tint = (data == Dimension::PORTAL_END) ? 0xFF302010u : 0xFFE030A0u;
+            if (data == Dimension::PORTAL_END) { *col = 9; *row = 2; }
+            else { *col = 10; *row = 1; }
             break;
         case BLOCK_GLOWSTONE:    *col = 9; *row = 6;  break;
 
@@ -1384,7 +1384,7 @@ static int rawRotFaceMask(int id) {
 
         case BLOCK_DIRT: case BLOCK_OBSIDIAN: case BLOCK_CLAY:
         case BLOCK_SNOW_BLOCK: case BLOCK_TOPSNOW: case BLOCK_GLOWSTONE:
-        case BLOCK_SAND: case BLOCK_NETHERRACK:
+        case BLOCK_SAND: case BLOCK_NETHERRACK: case BLOCK_END_STONE:
 
         case BLOCK_SPONGE:
 
@@ -1445,7 +1445,7 @@ static float rawDestroySpeed(int id) {
             return 10.0f;
         case BLOCK_COBWEB:
             return 4.0f;
-        case BLOCK_WOOL: case BLOCK_SANDSTONE: case BLOCK_QUARTZ_BLOCK:
+        case BLOCK_WOOL: case BLOCK_SANDSTONE: case BLOCK_QUARTZ_BLOCK: case BLOCK_END_STONE:
         case BLOCK_STAIRS_SANDSTONE: case BLOCK_STAIRS_QUARTZ:
             return 0.8f;
         case BLOCK_ICE:

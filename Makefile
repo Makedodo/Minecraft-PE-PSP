@@ -130,6 +130,7 @@ OBJS = \
 	src/world/entity/throwable.o \
 	src/world/entity/falling_tile.o \
 	src/world/entity/primed_tnt.o \
+	src/world/entity/end_crystal.o \
 	src/world/entity/minecart.o \
 	src/world/entity/item_entity.o \
 	src/world/entity/entity_factory.o \
@@ -155,6 +156,7 @@ OBJS = \
 	src/client/renderer/entity/arrow_renderer.o \
 	src/client/renderer/entity/falling_tile_renderer.o \
 	src/client/renderer/entity/primed_tnt_renderer.o \
+	src/client/renderer/entity/end_crystal_renderer.o \
 	src/client/renderer/entity/minecart_renderer.o \
 	src/client/renderer/entity/item_renderer.o \
 	src/client/renderer/entity/throwable_renderer.o \

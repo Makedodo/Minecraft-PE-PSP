@@ -288,7 +288,7 @@ void Item::initItems() {
             { BLOCK_STAIRS_COBBLESTONE, 1 }, { BLOCK_WALL_SIGN, 2 }, { BLOCK_DOOR_IRON, 2 },
             { BLOCK_ORE_REDSTONE, 1 }, { BLOCK_ORE_REDSTONE_LIT, 2 }, { BLOCK_TOPSNOW, 2 },
             { BLOCK_ICE, 1 }, { BLOCK_SNOW_BLOCK, 1 }, { BLOCK_CACTUS, 2 }, { BLOCK_CLAY, 1 },
-            { BLOCK_REEDS, 2 }, { BLOCK_FENCE, 2 }, { BLOCK_NETHERRACK, 1 }, { BLOCK_GLOWSTONE, 2 },
+            { BLOCK_REEDS, 2 }, { BLOCK_FENCE, 2 }, { BLOCK_NETHERRACK, 1 }, { BLOCK_END_STONE, 1 }, { BLOCK_GLOWSTONE, 2 },
             { BLOCK_COBBLE_WALL, 2 },
             { BLOCK_CAKE, 2 }, { BLOCK_TRAPDOOR, 2 }, { BLOCK_STONE_BRICKS, 1 },
             { BLOCK_GLASS_PANE, 2 }, { BLOCK_MELON, 2 }, { BLOCK_MELON_STEM, 2 },

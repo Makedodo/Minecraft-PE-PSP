@@ -4,6 +4,7 @@
 #include "world/level/level.h"
 #include "world/level/chunk/chunk.h"
 #include "world/entity/local_player.h"
+#include "world/entity/end_crystal.h"
 #include "world/inventory/inventory.h"
 #include "client/player/player_state.h"
 
@@ -131,6 +132,17 @@ void arrive(World* w) {
     if (s_how == ARRIVE_END) {
         const int x = END_CENTER_X + 56, z = END_CENTER_Z;
         const int y = END_SURFACE_Y + 4;
+        // First visit only (the platform is saved with the dimension).
+        const bool firstVisit = worldBlock(w, x, y - 1, z) != BLOCK_OBSIDIAN;
+        if (firstVisit) {
+            for (int i = 0; i < 8; i++) {
+                const float a = i * 0.785398f + 0.392699f;
+                const int px = END_CENTER_X + (int)(cosf(a) * 42.0f);
+                const int pz = END_CENTER_Z + (int)(sinf(a) * 42.0f);
+                const int h = 74 + ((i * 5) % 8) * 4;
+                g_level.addEntity(new EndCrystal(&g_level, px + 0.5f, h + 2.5f, pz + 0.5f));
+            }
+        }
         for (int dx = -2; dx <= 2; dx++)
             for (int dz = -2; dz <= 2; dz++) {
                 put(w, x + dx, y - 1, z + dz, BLOCK_OBSIDIAN);

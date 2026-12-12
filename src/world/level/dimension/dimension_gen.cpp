@@ -85,7 +85,7 @@ void endColumn(long seedL, int x, int z, unsigned char* col) {
         const int top = END_SURFACE_Y + (int)(noise3(seed + 1, x / 20.0f, 0.5f, z / 20.0f) * 3.0f * k);
         const int depth = 2 + (int)(k * (22.0f + noise3(seed + 2, x / 9.0f, 0.5f, z / 9.0f) * 8.0f));
         // Sandstone stands in for End stone, which this block set does not have.
-        for (int y = top - depth; y <= top; y++) col[y] = BLOCK_SANDSTONE;
+        for (int y = top - depth; y <= top; y++) col[y] = BLOCK_END_STONE;
     }
 
     // Eight obsidian pillars in a ring.
@@ -98,7 +98,7 @@ void endColumn(long seedL, int x, int z, unsigned char* col) {
         if (ex * ex + ez * ez > r * r) continue;
         const int h = 74 + ((i * 5) % 8) * 4;
         for (int y = END_SURFACE_Y - 6; y <= h; y++) col[y] = BLOCK_OBSIDIAN;
-        if (ex == 0 && ez == 0) col[h + 1] = BLOCK_GLOWSTONE;
+        if (ex == 0 && ez == 0) col[h + 1] = BLOCK_BEDROCK;
     }
 
     // Exit portal in the middle: bedrock bowl with a 3x3 portal.

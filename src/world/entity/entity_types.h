@@ -29,6 +29,7 @@ namespace EntityTypes {
     const int IdMinecart    = 84;
 
     const int IdTripodCamera = 85;
+    const int IdEndCrystal   = 200;
 }
 
 #endif

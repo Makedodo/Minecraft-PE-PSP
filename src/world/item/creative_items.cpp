@@ -38,6 +38,7 @@ const CreativeEntry kItems[] = {
     { BLOCK_LOG,                5, LOG_JUNGLE },
     { BLOCK_NETHER_BRICK,       1, 0 },
     { BLOCK_NETHERRACK,         1, 0 },
+    { BLOCK_END_STONE,          1, 0 },
     { BLOCK_BEDROCK,            1, 0 },
     { BLOCK_STAIRS_COBBLESTONE, 1, 0 },
     { BLOCK_STAIRS_PLANKS,      1, 0 },
