@@ -1,0 +1,61 @@
+diff --git a/src/net/net.cpp b/src/net/net.cpp
+index a30216b..d2f6130 100644
+--- a/src/net/net.cpp
++++ b/src/net/net.cpp
+@@ -535,21 +535,33 @@ static bool wifiConnect() {
+     int st = 0;
+     sceNetApctlGetState(&st);
+     if (st == PSP_NET_APCTL_STATE_GOT_IP) return true;
+-    setMsg("Wi-Fi: connecting...");
+-    if (sceNetApctlConnect(1) < 0) return false;
+-    for (int i = 0; i < 300; i++) {                  // up to 30 s
++    int r = sceNetApctlConnect(1);
++    if (r < 0) {
++        char m[96];
++        snprintf(m, sizeof(m), "Wi-Fi: connect error %08X (check profile 1)", (unsigned)r);
++        setMsg(m);
++        return false;
++    }
++    int lastSt = -1;
++    for (int i = 0; i < 400; i++) {                  // up to 40 s
+         sceNetApctlGetState(&st);
++        if (st != lastSt) {
++            char m[64];
++            snprintf(m, sizeof(m), "Wi-Fi: state %d/4", st);
++            setMsg(m);
++            lastSt = st;
++        }
+         if (st == PSP_NET_APCTL_STATE_GOT_IP) return true;
+         sceKernelDelayThread(100 * 1000);
+         if (s_state != CONNECTING) return false;
+     }
++    setMsg("Wi-Fi: timeout (is the WLAN switch on? profile 1 saved?)");
+     return false;
+ }
+ 
+ static int netThread(SceSize, void*) {
+-    setMsg("Starting Wi-Fi...");
+-    if (!netBringUp()) { s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
+-    if (!wifiConnect()) { setMsg("Wi-Fi connection failed (profile 1)"); s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
++    if (!wifiConnect()) { s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
++    setMsg("Wi-Fi: connected");
+ 
+     s_ring = (unsigned char*)malloc(RING);
+     s_raw  = (unsigned char*)malloc(PKT_MAX);
+@@ -659,8 +671,15 @@ void tick() {
+     }
+     if (s_state == REQUESTED) {
+         if (g_worldBuilt && g_level.player) {
++            // Module loading and sceNet*Init run on the main thread, like the SDK samples.
++            if (!netBringUp()) {
++                char m[96];
++                snprintf(m, sizeof(m), "Network init failed: step %d err %08X", s_initStep, (unsigned)s_initRet);
++                setMsg(m); s_state = FAILED; return;
++            }
+             s_state = CONNECTING;
+-            int th = sceKernelCreateThread("net", netThread, 0x22, 0x10000, 0, 0);
++            setMsg("Wi-Fi: starting...");
++            int th = sceKernelCreateThread("net", netThread, 0x22, 0x10000, PSP_THREAD_ATTR_USER, 0);
+             if (th >= 0) sceKernelStartThread(th, 0, 0);
+             else { setMsg("Thread error"); s_state = FAILED; }
+         }
