@@ -10,6 +10,7 @@
 #include "world/entity/minecart.h"
 #include "world/entity/tripod_camera.h"
 #include "world/entity/end_crystal.h"
+#include "world/entity/net_player.h"
 #include "world/entity/animal/pig.h"
 #include "world/entity/animal/cow.h"
 #include "world/entity/animal/chicken.h"
@@ -65,5 +66,5 @@ Entity* loadEntity(CompoundTag* tag, Level* level) {
 FITS(LocalPlayer); FITS(Chicken); FITS(Cow); FITS(Pig); FITS(Sheep);
 FITS(Zombie); FITS(Skeleton); FITS(Creeper); FITS(Spider); FITS(PigZombie);
 FITS(ItemEntity); FITS(Arrow); FITS(Minecart); FITS(PrimedTnt);
-FITS(Painting); FITS(FallingTile); FITS(TripodCamera); FITS(EndCrystal);
+FITS(Painting); FITS(FallingTile); FITS(TripodCamera); FITS(EndCrystal); FITS(NetPlayer);
 #undef FITS

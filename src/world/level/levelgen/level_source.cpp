@@ -8,6 +8,7 @@
 #include "world/level/dimension/dimension.h"
 #include "world/level/dimension/dimension_gen.h"
 
+#include "net/net.h"
 #include <cstring>
 
 void LevelSource::edgeColumn(unsigned char* col, int* skyFromY) const {
@@ -136,7 +137,18 @@ public:
     const char* label() const { return "End"; }
 };
 
+// Multiplayer: the server supplies every block, so local generation is air.
+class NetLevelSource : public OtherLevelSource {
+public:
+    void column(long, int, int, unsigned char* col) { std::memset(col, BLOCK_AIR, WORLD_H); }
+    bool spawnsMobs() const { return false; }
+    const char* label() const { return "Multiplayer"; }
+    float horizonHeight() const { return 63.0f; }
+    float clearColorScale() const { return 1.0f / 32.0f; }
+};
+
 NetherLevelSource s_nether;
+NetLevelSource    s_net;
 EndLevelSource    s_end;
 
 RandomLevelSource s_random;
@@ -146,6 +158,7 @@ SkyLevelSource    s_sky;
 }
 
 LevelSource& levelSourceFor(int worldType) {
+    if (Net::active()) return s_net;
 
     if (worldType == WORLD_TYPE_FLAT) return s_flat;
     if (worldType == WORLD_TYPE_SKY)  return s_sky;

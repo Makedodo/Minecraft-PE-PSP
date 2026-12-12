@@ -131,6 +131,8 @@ OBJS = \
 	src/world/entity/falling_tile.o \
 	src/world/entity/primed_tnt.o \
 	src/world/entity/end_crystal.o \
+	src/world/entity/net_player.o \
+	src/net/net.o \
 	src/world/entity/minecart.o \
 	src/world/entity/item_entity.o \
 	src/world/entity/entity_factory.o \
@@ -245,7 +247,7 @@ ASFLAGS = $(CFLAGS)
 
 LIBDIR =
 LDFLAGS =
-LIBS = -lpspgum -lpspgu -lpspge -lpspfpu -lpspdisplay -lpspctrl -lpsppower -lpspaudio -lpspmp3 -lpsputility -lpng -lz -lm -lstdc++
+LIBS = -lpspnet_apctl -lpspnet_resolver -lpspnet_inet -lpspnet -lpspgum -lpspgu -lpspge -lpspfpu -lpspdisplay -lpspctrl -lpsppower -lpspaudio -lpspmp3 -lpsputility -lpng -lz -lm -lstdc++
 
 EXTRA_TARGETS = EBOOT.PBP
 

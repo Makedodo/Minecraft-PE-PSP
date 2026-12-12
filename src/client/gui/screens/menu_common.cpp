@@ -9,6 +9,7 @@
 #include <cmath>
 
 #include "client/gui/screens/menu.h"
+#include "net/net.h"
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
 #include "client/gui/hud.h"
@@ -348,6 +349,15 @@ bool menuOskUpdate(MenuState& s) {
             if (SignTileEntity* live = signEditLive())
                 live->messages[g_oskSignLine] = line;
             g_oskSign = 0;
+            return true;
+        }
+
+        if (oskTarget == OSK_TARGET_CHAT) {
+            char line[72];
+            int n = 0;
+            for (int i = 0; i < 64 && oskOutText[i]; i++) line[n++] = (char)oskOutText[i];
+            line[n] = 0;
+            Net::sendChat(line);
             return true;
         }
 

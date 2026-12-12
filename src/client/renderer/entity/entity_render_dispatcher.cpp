@@ -34,6 +34,7 @@ EntityRenderDispatcher::EntityRenderDispatcher() {
     assign(ER_FALLINGTILE_RENDERER, new FallingTileRenderer());
     assign(ER_TNT_RENDERER, new PrimedTntRenderer());
     assign(ER_ENDCRYSTAL_RENDERER, new EndCrystalRenderer());
+    assign(ER_NETPLAYER_RENDERER, new HumanoidRenderer("data/images/skins/char.png"));
     assign(ER_MINECART_RENDERER, new MinecartRenderer());
     assign(ER_ITEM_RENDERER, new ItemRenderer());
 

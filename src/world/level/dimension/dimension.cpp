@@ -5,6 +5,7 @@
 #include "world/level/chunk/chunk.h"
 #include "world/entity/local_player.h"
 #include "world/entity/end_crystal.h"
+#include "net/net.h"
 #include "world/inventory/inventory.h"
 #include "client/player/player_state.h"
 
@@ -181,7 +182,7 @@ void arrive(World* w) {
 
 void tickPlayer() {
     LocalPlayer* p = g_level.player;
-    if (!p || !g_level.w || s_pending || p->health <= 0) return;
+    if (!p || !g_level.w || s_pending || p->health <= 0 || Net::active()) return;
 
     const int x = (int)floorf(p->x);
     const int y = (int)floorf(p->y - PLAYER_EYE + 0.1f);

@@ -1,4 +1,5 @@
 #include "client/gamemode/gamemode.h"
+#include "net/net.h"
 #include "world/level/level.h"
 #include "world/entity/local_player.h"
 #include "client/player/player.h"
@@ -226,6 +227,7 @@ static void breakTargetedBlock(const BlockHit& hit) {
         particlesDestroyBlock(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
         if (!worldSetBlockAndData(&g_world, hit.x, hit.y, hit.z, BLOCK_AIR, 0))
             BREAK_REFUSE("storage");
+        if (Net::inGame()) Net::sendDig(hit.x, hit.y, hit.z);
         playTileBreakSound(brokenId, hit.x, hit.y, hit.z);
 
         if (!g_gameMode->isCreative() && sel && !sel->isNull() && sel->getItem())
@@ -323,6 +325,10 @@ bool GameMode::useItemOn(ItemInstance* item, const BlockHit& hit, bool* usedItem
         Tile::tiles[t]->use(&g_world, hit.x, hit.y, hit.z, g_level.player)) return true;
     if (!item || item->isNull()) return false;
     if (!item->getItem()) return false;
+
+    if (Net::inGame() && item->id > 0 && item->id < 256)
+        Net::sendPlace(hit.x, hit.y, hit.z, hit.face, hit.clickX, hit.clickY, hit.clickZ,
+                       item->id, item->data, g_level.player->inventory->selected);
 
     if (isCreative()) {
 

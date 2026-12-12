@@ -1,6 +1,7 @@
 
 #include "world/level/dimension/dimension.h"
 #include "client/player/player.h"
+#include "net/net.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
@@ -93,6 +94,7 @@ void playerRespawn() {
 }
 
 void releaseWorldAndPlayer() {
+    Net::shutdown();
     extern void skyFreeStars(void);
     extern void cloudFreeMesh(void);
     skyFreeStars();
@@ -178,6 +180,7 @@ static void runTicks(MenuState& s, unsigned int btn, unsigned char lx, unsigned 
         profBegin(PROF_TPLAYER);
         if (g_level.player) g_level.player->aiStep(btn, lx, ly, rx, ry);
         Dimension::tickPlayer();
+        Net::tick();
         profEnd(PROF_TPLAYER);
 
         g_world.simTick = true;
@@ -435,6 +438,11 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
         }
 
         runTicks(s, 0, 128, 128);
+        return;
+    }
+
+    if (Net::inGame() && (pressed & PSP_CTRL_SELECT) && (pad.Buttons & PSP_CTRL_START)) {
+        startOsk(OSK_TARGET_CHAT, "Chat:", "", 64);
         return;
     }
 

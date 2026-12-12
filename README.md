@@ -382,3 +382,10 @@ If you are a rights holder and want anything removed, open an issue.
 [^4]: https://consolemods.org/wiki/PSP:Model_Differences
 [^5]: 11 kHz instead of the usual 22 kHz
 [^6]: textures such as `terrain.png`, sounds, the font, mob and GUI art
+
+## Multiplayer (Java 1.12.2)
+
+Servers menu -> External -> add address, then select it to join. Needs a saved Wi-Fi
+connection in slot 1 of the PSP network settings, and a server with `online-mode=false`.
+Set the server `view-distance` to 6-8. START+SELECT opens chat. Breaking blocks works on
+creative servers; other players show as figures. No inventory, mobs or crafting sync.

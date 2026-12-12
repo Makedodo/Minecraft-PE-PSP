@@ -62,6 +62,7 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 #include "client/gui/gen_screen.h"
 #include "client/gui/hud.h"
 #include "client/gui/inventory_ui.h"
+#include "net/net.h"
 
 Texture g_terrain;
 bool    g_haveTerrain = false;
@@ -1280,6 +1281,11 @@ static void isoMapProgress(int pct) {
 
 // Loads the dimension recorded in level.dat, or the one being travelled to.
 static bool s_justTravelled = false;
+static void netFindSpawn(World* w, int* sx, int* sz, int* feetY) {
+    if (Net::active()) { *sx = 128; *sz = 128; *feetY = 100; return; }
+    worldFindSpawn(w, sx, sz, feetY);
+}
+
 static bool loadSavedWorld(World* w, const char* dir) {
     const bool travelling = Dimension::pending();
     Dimension::set(travelling ? Dimension::target() : LevelStorage::readDimension(dir));
@@ -1378,7 +1384,8 @@ void gameRender(MenuState& s) {
                 sArgs.seed = sel ? s.worlds.seeds[s.worldSelected] : 0;
                 sArgs.gamemode = sel ? s.worlds.gameModes[s.worldSelected] : 1;
                 char rel[320];
-                snprintf(rel, sizeof(rel), "saves/%s", sel ? s.worlds.names[s.worldSelected] : "world");
+                if (Net::active()) snprintf(rel, sizeof(rel), "saves/_net");
+            else snprintf(rel, sizeof(rel), "saves/%s", sel ? s.worlds.names[s.worldSelected] : "world");
                 strncpy(sArgs.dir, savePath(rel), sizeof(sArgs.dir) - 1);
                 sArgs.dir[sizeof(sArgs.dir) - 1] = '\0';
                 strncpy(sArgs.name, sel ? s.worlds.displayNames[s.worldSelected] : "World", sizeof(sArgs.name) - 1);
@@ -1469,14 +1476,15 @@ void gameRender(MenuState& s) {
 
             tArgs.genMask = sel ? s.worlds.genMasks[s.worldSelected] : GEN_FEATURES_ALL_ON;
             char rel[320];
-            snprintf(rel, sizeof(rel), "saves/%s", sel ? s.worlds.names[s.worldSelected] : "world");
+            if (Net::active()) snprintf(rel, sizeof(rel), "saves/_net");
+            else snprintf(rel, sizeof(rel), "saves/%s", sel ? s.worlds.names[s.worldSelected] : "world");
             strncpy(tArgs.dir, savePath(rel), sizeof(tArgs.dir) - 1);
             tArgs.dir[sizeof(tArgs.dir) - 1] = '\0';
             strncpy(tArgs.name, sel ? s.worlds.displayNames[s.worldSelected] : "World", sizeof(tArgs.name) - 1);
             tArgs.name[sizeof(tArgs.name) - 1] = '\0';
             LevelStorage::setActiveWorld(tArgs.dir, tArgs.seed, tArgs.gamemode, tArgs.name,
                                          tArgs.worldType, tArgs.genMask);
-            worldListTouch(tArgs.dir);
+            if (!Net::active()) worldListTouch(tArgs.dir);
 
             playerSpawnEnsure();
             g_loadedFromDisk = false;
@@ -1494,7 +1502,7 @@ void gameRender(MenuState& s) {
                     Dimension::set(Dimension::OVERWORLD);
                     if (!worldInitTerrain(a->w, a->seed, a->worldType)) g_worldAllocFailed = true;
 
-                    { int sx, sz, feetY; worldFindSpawn(a->w, &sx, &sz, &feetY);
+                    { int sx, sz, feetY; netFindSpawn(a->w, &sx, &sz, &feetY);
                       g_level.player->setPos(sx + 0.5f, feetY + PLAYER_EYE, sz + 0.5f);
                       g_level.setSpawnPos(sx, feetY + 1, sz); }
                     g_genPhase = 1;
@@ -1523,7 +1531,7 @@ void gameRender(MenuState& s) {
                     if (!worldInitTerrain(&g_world, seedVal, LevelStorage::getActiveWorldType()))
                         g_worldAllocFailed = true;
 
-                    { int sx, sz, feetY; worldFindSpawn(&g_world, &sx, &sz, &feetY);
+                    { int sx, sz, feetY; netFindSpawn(&g_world, &sx, &sz, &feetY);
                       g_level.player->setPos(sx + 0.5f, feetY + PLAYER_EYE, sz + 0.5f);
                       g_level.setSpawnPos(sx, feetY + 1, sz); }
                     g_genPhase = 1;
@@ -1575,7 +1583,7 @@ void gameRender(MenuState& s) {
                 } else {
 
                     int sx, sz, feetY;
-                    worldFindSpawn(&g_world, &sx, &sz, &feetY);
+                    netFindSpawn(&g_world, &sx, &sz, &feetY);
 
                     g_level.setSpawnPos(sx, feetY + 1, sz);
                     g_level.player->x = sx + 0.5f; g_level.player->z = sz + 0.5f;

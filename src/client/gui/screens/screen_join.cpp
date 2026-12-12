@@ -6,6 +6,7 @@
 #include "client/gui/screens/menu.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/hud.h"
+#include "net/net.h"
 #include "gpu/sprite.h"
 #include "gpu/gui_atlas.h"
 
@@ -80,7 +81,9 @@ void JoinScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int ) 
 
                 snprintf(s.statusMsg, sizeof(s.statusMsg), "Joining: %s (%s:%d)",
                          sv.name, sv.addr, sv.port);
-                screen = SCREEN_TITLE;
+                s.worldSelected = -1;
+                Net::request(sv.addr, sv.port, "PSPPlayer");
+                screen = Net::active() ? SCREEN_GAME : SCREEN_TITLE;
             }
         }
     }

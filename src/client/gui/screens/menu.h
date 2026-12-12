@@ -128,6 +128,7 @@ enum OskTarget {
     OSK_TARGET_SRV_NAME   = 5,
     OSK_TARGET_SRV_ADDR   = 6,
     OSK_TARGET_SRV_PORT   = 7,
+    OSK_TARGET_CHAT       = 8,
 };
 void startOsk(int target, const char* desc, const char* intext, int maxLen = 64);
 
