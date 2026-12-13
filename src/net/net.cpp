@@ -27,7 +27,7 @@ extern World g_world;
 
 namespace Net {
 
-enum State { IDLE, REQUESTED, DIALOG, CONNECTING, LOGIN, PLAY, FAILED, CLOSED };
+enum State { IDLE, REQUESTED, WIFI, DIALOG, CONNECTING, LOGIN, PLAY, FAILED, CLOSED };
 static bool s_dialogStarted = false;
 
 static volatile int s_state = IDLE;
@@ -511,25 +511,68 @@ static void pump() {
 
 // ---- connection thread -----------------------------------------------------
 
+static int netThread(SceSize, void*);
 static int s_initStep = 0, s_initRet = 0;
 
 static bool netBringUp() {
     if (s_netUp) return true;
     int r;
-    setMsg("Net: load common"); s_initStep = 1; r = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    s_initStep = 3; r = sceNetInit(128 * 1024, 0x20, 4096, 0x20, 4096);
     if (r < 0) { s_initRet = r; return false; }
-    setMsg("Net: load inet"); s_initStep = 2; r = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    s_initStep = 4; r = sceNetInetInit();
     if (r < 0) { s_initRet = r; return false; }
-    setMsg("Net: sceNetInit"); s_initStep = 3; r = sceNetInit(0x20000, 0x2a, 0, 0x2a, 0);
+    s_initStep = 5; r = sceNetResolverInit();
     if (r < 0) { s_initRet = r; return false; }
-    setMsg("Net: InetInit"); s_initStep = 4; r = sceNetInetInit();
-    if (r < 0) { s_initRet = r; return false; }
-    setMsg("Net: ApctlInit"); s_initStep = 5; r = sceNetApctlInit(0x10000, 48);
-    if (r < 0) { s_initRet = r; return false; }
-    setMsg("Net: ResolverInit"); s_initStep = 6; r = sceNetResolverInit();
+    s_initStep = 6; r = sceNetApctlInit(10 * 1024, 0x30);
     if (r < 0) { s_initRet = r; return false; }
     s_netUp = true;
     return true;
+}
+
+// Same approach as ClassiCube: try connection profiles 1..23, skipping empty ones.
+static int s_profile = 1, s_wifiPhase = 0, s_wifiTries = 0, s_lastApState = -1;
+static const int NET_PROFILE_LAST = 23;
+static const unsigned int ERR_BAD_NETCONF = 0x80110601u;
+
+static void wifiStep() {
+    if (s_wifiPhase == 0) {
+        int r = sceNetApctlConnect(s_profile);
+        if ((unsigned)r == ERR_BAD_NETCONF && s_profile < NET_PROFILE_LAST) { s_profile++; return; }
+        if (r != 0) {
+            char m[96];
+            snprintf(m, sizeof(m), "Wi-Fi: connect error %08X (profile %d)", (unsigned)r, s_profile);
+            setMsg(m); s_state = FAILED; return;
+        }
+        s_wifiPhase = 1; s_wifiTries = 0; s_lastApState = -1;
+        return;
+    }
+    int st = 0;
+    int r = sceNetApctlGetState(&st);
+    if (r != 0) { char m[96]; snprintf(m, sizeof(m), "Wi-Fi: state error %08X", (unsigned)r); setMsg(m); s_state = FAILED; return; }
+    if (st == PSP_NET_APCTL_STATE_GOT_IP) {
+        s_state = CONNECTING;
+        setMsg("Wi-Fi: connected");
+        int th = sceKernelCreateThread("net", netThread, 0x22, 0x10000, PSP_THREAD_ATTR_USER, 0);
+        if (th >= 0) sceKernelStartThread(th, 0, 0);
+        else { setMsg("Thread error"); s_state = FAILED; }
+        return;
+    }
+    if (st != s_lastApState) {
+        s_lastApState = st;
+        char m[96];
+        const char* what = st == PSP_NET_APCTL_STATE_SCANNING ? "scanning" :
+                           st == PSP_NET_APCTL_STATE_JOINING ? "joining" :
+                           st == PSP_NET_APCTL_STATE_GETTING_IP ? "getting IP" : "waiting";
+        snprintf(m, sizeof(m), "Wi-Fi profile %d: %s...", s_profile, what);
+        setMsg(m);
+    }
+    if (++s_wifiTries > 400) {                     // ~20 s, then the next profile
+        sceNetApctlDisconnect();
+        if (s_profile >= NET_PROFILE_LAST) { setMsg("Wi-Fi: timed out"); s_state = FAILED; return; }
+        s_profile++; s_wifiPhase = 0;
+    }
 }
 
 static bool wifiConnect() {
@@ -677,12 +720,13 @@ void tick() {
                 snprintf(m, sizeof(m), "Network init failed: step %d err %08X", s_initStep, (unsigned)s_initRet);
                 setMsg(m); s_state = FAILED; return;
             }
-            s_dialogStarted = false;
-            s_state = DIALOG;
-            setMsg("Choose a network connection");
+            s_profile = 1; s_wifiPhase = 0;
+            s_state = WIFI;
+            setMsg("Wi-Fi: starting...");
         }
         return;
     }
+    if (s_state == WIFI) { wifiStep(); return; }
     if (s_state == DIALOG) return;
     if (s_state == FAILED || s_state == CLOSED) {
         return;
@@ -693,7 +737,7 @@ void tick() {
     }
 }
 
-bool wantNetconf() { return s_state == DIALOG && !s_dialogStarted; }
+bool wantNetconf() { return false; }   // the system dialog is no longer used
 void netconfStarted() { s_dialogStarted = true; }
 
 void netconfDone() {
