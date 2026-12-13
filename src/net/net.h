@@ -17,6 +17,7 @@ void sendPlace(int x, int y, int z, int face, float cx, float cy, float cz,
 void sendSwing();
 
 const char* statusText();
+void preload();               // call once at program start
 
 // System "Network Connection" dialog (like other PSP games), driven by the menu loop.
 bool wantNetconf();

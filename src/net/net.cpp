@@ -514,11 +514,25 @@ static void pump() {
 static int netThread(SceSize, void*);
 static int s_initStep = 0, s_initRet = 0;
 
+static int s_modRet1 = 1, s_modRet2 = 1;   // >0 = not tried yet
+
+static bool loadModules() {
+    if (s_modRet1 == 0 && s_modRet2 == 0) return true;
+    s_modRet1 = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    s_modRet2 = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    return s_modRet1 == 0 && s_modRet2 == 0;
+}
+
+void preload() { loadModules(); }
+
 static bool netBringUp() {
     if (s_netUp) return true;
     int r;
-    sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
-    sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    if (!loadModules()) {
+        s_initStep = s_modRet1 != 0 ? 1 : 2;
+        s_initRet = s_modRet1 != 0 ? s_modRet1 : s_modRet2;
+        return false;
+    }
     s_initStep = 3; r = sceNetInit(128 * 1024, 0x20, 4096, 0x20, 4096);
     if (r < 0) { s_initRet = r; return false; }
     s_initStep = 4; r = sceNetInetInit();

@@ -1,5 +1,6 @@
 
 #include <pspkernel.h>
+#include "net/net.h"
 #include <pspsysmem.h>
 #include <pspiofilemgr.h>
 #include <pspctrl.h>
@@ -329,6 +330,7 @@ int g_difficulty = Difficulty::NORMAL;
 #define MEM_OVERLAY 0
 
 int main(int argc, char* argv[]) {
+    Net::preload();   // load the PSP network modules while memory is still free
     Item::initItems();
     Tile::initTiles();
     scePowerSetClockFrequency(333, 333, 166);
