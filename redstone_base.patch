@@ -1,0 +1,670 @@
+diff --git a/src/world/level/redstone.h b/src/world/level/redstone.h
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/world/level/redstone.h
+@@ -0,0 +1,53 @@
++#ifndef MCPSP_WORLD_LEVEL_REDSTONE_H
++#define MCPSP_WORLD_LEVEL_REDSTONE_H
++
++struct World;
++
++// Standard MCPE / Java 1.12.2 numeric block IDs for redstone components
++enum RedstoneBlockId {
++    RS_ID_PISTON_STICKY     = 29,
++    RS_ID_PISTON            = 33,
++    RS_ID_PISTON_HEAD       = 34,
++    RS_ID_TNT               = 46,
++    RS_ID_REDSTONE_WIRE     = 55,
++    RS_ID_WOOD_DOOR         = 64,
++    RS_ID_RAIL              = 66,
++    RS_ID_LEVER             = 69,
++    RS_ID_PLATE_STONE       = 70,
++    RS_ID_IRON_DOOR         = 71,
++    RS_ID_PLATE_WOOD        = 72,
++    RS_ID_TORCH_OFF         = 75,
++    RS_ID_TORCH_ON          = 76,
++    RS_ID_BUTTON_STONE      = 77,
++    RS_ID_REPEATER_OFF      = 93,
++    RS_ID_REPEATER_ON       = 94,
++    RS_ID_TRAPDOOR          = 96,
++    RS_ID_FENCE_GATE        = 107,
++    RS_ID_LAMP_OFF          = 123,
++    RS_ID_LAMP_ON           = 124,
++    RS_ID_POWERED_RAIL      = 27,
++    RS_ID_DETECTOR_RAIL     = 28
++};
++
++// Initialize Tile::tiles[] properties for redstone block IDs
++void redstoneInitTileProps();
++
++// Signal queries (0..15)
++int  redstoneGetStrongPower(World* w, int x, int y, int z, int dir);
++int  redstoneGetDirectSignal(World* w, int x, int y, int z, int dir);
++int  redstoneGetBlockSignal(World* w, int x, int y, int z);
++bool redstoneIsBlockPowered(World* w, int x, int y, int z);
++bool redstoneIsQuasiPowered(World* w, int x, int y, int z);
++
++// Engine hooks from liquid.cpp / worldTick / neighborChanged
++bool redstoneIsTickable(unsigned char id);
++void redstoneScheduledTick(World* w, int x, int y, int z, unsigned char id);
++void redstoneOnNeighborChanged(World* w, int x, int y, int z);
++
++// Interactive / placement helpers for Tile::use / onPlace / onRemove
++void redstoneToggleLever(World* w, int x, int y, int z);
++void redstonePressButton(World* w, int x, int y, int z);
++void redstoneCycleRepeater(World* w, int x, int y, int z);
++void redstoneUpdateWire(World* w, int x, int y, int z);
++
++#endif
+
+diff --git a/src/world/level/redstone.cpp b/src/world/level/redstone.cpp
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/world/level/redstone.cpp
+@@ -0,0 +1,558 @@
++#include "world/level/redstone.h"
++#include "world/level/world.h"
++#include "world/level/chunk/chunk.h"
++#include "world/level/tile/tile.h"
++
++#include <string.h>
++
++extern void worldNotifyNeighborsChanged(World* w, int x, int y, int z);
++
++// Direction indices: 0=D(-Y), 1=U(+Y), 2=N(-Z), 3=S(+Z), 4=W(-X), 5=E(+X)
++static const int DX[6] = { 0,  0,  0,  0, -1,  1 };
++static const int DY[6] = {-1,  1,  0,  0,  0,  0 };
++static const int DZ[6] = { 0,  0, -1,  1,  0,  0 };
++static const int OPP[6] = { 1, 0, 3, 2, 5, 4 };
++
++// Facing index 0..3 -> N, E, S, W (horizontal)
++static const int HDX[4] = {  0,  1,  0, -1 };
++static const int HDZ[4] = { -1,  0,  1,  0 };
++
++static bool s_wireCalculating = false;
++
++static bool isConductive(unsigned char id) {
++    Tile* t = Tile::tiles[id];
++    return t && t->cube && t->opaque;
++}
++
++static bool isImmovable(unsigned char id) {
++    // Bedrock(7), Obsidian(49), Chest(54), Furnace(61/62), Sign(63/68), PistonHead(34), Reactor(247)
++    if (id == 7 || id == 49 || id == 54 || id == 61 || id == 62 ||
++        id == 63 || id == 68 || id == 34 || id == 247) return true;
++    // Extended piston base cannot be pushed
++    return false;
++}
++
++// ---- Torch burnout ring buffer (no heap allocation) -------------------------
++
++struct TorchToggle {
++    int x, y, z;
++    long time;
++};
++static const int BURNOUT_CAP = 64;
++static TorchToggle s_burnout[BURNOUT_CAP];
++static int s_burnoutHead = 0;
++
++static bool isTorchBurnedOut(World* w, int x, int y, int z, bool record) {
++    if (record) {
++        s_burnout[s_burnoutHead].x = x;
++        s_burnout[s_burnoutHead].y = y;
++        s_burnout[s_burnoutHead].z = z;
++        s_burnout[s_burnoutHead].time = w->time;
++        s_burnoutHead = (s_burnoutHead + 1) % BURNOUT_CAP;
++    }
++    int count = 0;
++    for (int i = 0; i < BURNOUT_CAP; i++) {
++        if (s_burnout[i].x == x && s_burnout[i].y == y && s_burnout[i].z == z &&
++            (w->time - s_burnout[i].time) <= 60) {
++            count++;
++            if (count >= 8) return true;
++        }
++    }
++    return false;
++}
++
++// ---- Signal queries ---------------------------------------------------------
++
++// Strong power emitted out of block (x,y,z) in direction `dir` (toward x+DX[dir]...)
++int redstoneGetStrongPower(World* w, int x, int y, int z, int dir) {
++    if (!w || y < 0 || y >= WORLD_H) return 0;
++    unsigned char id = worldBlock(w, x, y, z);
++    unsigned char data = worldData(w, x, y, z);
++
++    switch (id) {
++        case RS_ID_TORCH_ON:
++            // Emits strong power upward (dir == 1)
++            return (dir == 1) ? 15 : 0;
++
++        case RS_ID_LEVER:
++            if ((data & 8) == 0) return 0;
++            // Attached face is encoded in data & 7; strong power goes into attached block
++            return 15;
++
++        case RS_ID_BUTTON_STONE:
++            return (data & 8) ? 15 : 0;
++
++        case RS_ID_PLATE_STONE:
++        case RS_ID_PLATE_WOOD:
++            return (data & 1) ? 15 : 0;
++
++        case RS_ID_REPEATER_ON: {
++            int facing = data & 3; // 0=N,1=E,2=S,3=W
++            // Repeater outputs in its facing direction
++            int outDir = (facing == 0) ? 2 : (facing == 1) ? 5 : (facing == 2) ? 3 : 4;
++            return (dir == outDir) ? 15 : 0;
++        }
++
++        default:
++            return 0;
++    }
++}
++
++// Signal received by a neighbor from (x,y,z) along `dir`
++int redstoneGetDirectSignal(World* w, int x, int y, int z, int dir) {
++    if (!w || y < 0 || y >= WORLD_H) return 0;
++    unsigned char id = worldBlock(w, x, y, z);
++    unsigned char data = worldData(w, x, y, z);
++
++    int strong = redstoneGetStrongPower(w, x, y, z, dir);
++    if (strong > 0) return strong;
++
++    if (id == RS_ID_TORCH_ON) {
++        // Weakly powers all sides except the one it's attached to
++        int attach = data & 7;
++        // 1=E, 2=W, 3=S, 4=N, 5=Floor
++        int skipDir = (attach == 1) ? 4 : (attach == 2) ? 5 : (attach == 3) ? 2 : (attach == 4) ? 3 : 0;
++        return (dir != skipDir) ? 15 : 0;
++    }
++
++    if (id == RS_ID_REDSTONE_WIRE) {
++        if (s_wireCalculating) return 0;
++        if (dir == 1) return 0; // wire does not power block above directly
++        return (int)(data & 15);
++    }
++
++    // Conductive block transfers strong power from its inputs
++    if (isConductive(id)) {
++        int best = 0;
++        for (int d = 0; d < 6; d++) {
++            int p = redstoneGetStrongPower(w, x + DX[d], y + DY[d], z + DZ[d], OPP[d]);
++            if (p > best) best = p;
++        }
++        return best;
++    }
++
++    return 0;
++}
++
++int redstoneGetBlockSignal(World* w, int x, int y, int z) {
++    int best = 0;
++    for (int d = 0; d < 6; d++) {
++        int s = redstoneGetDirectSignal(w, x + DX[d], y + DY[d], z + DZ[d], OPP[d]);
++        if (s > best) best = s;
++        if (best >= 15) return 15;
++    }
++    return best;
++}
++
++bool redstoneIsBlockPowered(World* w, int x, int y, int z) {
++    return redstoneGetBlockSignal(w, x, y, z) > 0;
++}
++
++bool redstoneIsQuasiPowered(World* w, int x, int y, int z) {
++    return redstoneIsBlockPowered(w, x, y, z) || redstoneIsBlockPowered(w, x, y + 1, z);
++}
++
++// ---- Wire network update (fixed queue, no heap) -----------------------------
++
++struct WirePos { int x, y, z; };
++static const int WIRE_QUEUE_CAP = 512;
++static WirePos s_wireQueue[WIRE_QUEUE_CAP];
++
++static int computeWireTargetPower(World* w, int x, int y, int z) {
++    int maxPow = 0;
++    // Direct non-wire power from neighbors
++    for (int d = 0; d < 6; d++) {
++        int nx = x + DX[d], ny = y + DY[d], nz = z + DZ[d];
++        if (ny < 0 || ny >= WORLD_H) continue;
++        unsigned char nid = worldBlock(w, nx, ny, nz);
++        if (nid == RS_ID_REDSTONE_WIRE) continue;
++        int sig = redstoneGetDirectSignal(w, nx, ny, nz, OPP[d]);
++        if (sig > maxPow) maxPow = sig;
++    }
++
++    // Neighboring wires (same level, step up, step down)
++    for (int h = 0; h < 4; h++) {
++        int nx = x + HDX[h], nz = z + HDZ[h];
++        if (worldBlock(w, nx, y, nz) == RS_ID_REDSTONE_WIRE) {
++            int p = (int)(worldData(w, nx, y, nz) & 15) - 1;
++            if (p > maxPow) maxPow = p;
++        }
++        // Step up if block above current wire is transparent
++        if (!isConductive(worldBlock(w, x, y + 1, z)) && y + 1 < WORLD_H) {
++            if (worldBlock(w, nx, y + 1, nz) == RS_ID_REDSTONE_WIRE) {
++                int p = (int)(worldData(w, nx, y + 1, nz) & 15) - 1;
++                if (p > maxPow) maxPow = p;
++            }
++        }
++        // Step down if neighbor block at (nx,y,nz) is transparent
++        if (!isConductive(worldBlock(w, nx, y, nz)) && y - 1 >= 0) {
++            if (worldBlock(w, nx, y - 1, nz) == RS_ID_REDSTONE_WIRE) {
++                int p = (int)(worldData(w, nx, y - 1, nz) & 15) - 1;
++                if (p > maxPow) maxPow = p;
++            }
++        }
++    }
++    return maxPow < 0 ? 0 : maxPow;
++}
++
++void redstoneUpdateWire(World* w, int x, int y, int z) {
++    if (!w || s_wireCalculating) return;
++    s_wireCalculating = true;
++
++    int head = 0, tail = 0;
++    s_wireQueue[tail++] = { x, y, z };
++
++    while (head < tail) {
++        WirePos cur = s_wireQueue[head++];
++        if (cur.y < 0 || cur.y >= WORLD_H) continue;
++        if (worldBlock(w, cur.x, cur.y, cur.z) != RS_ID_REDSTONE_WIRE) continue;
++
++        int oldP = (int)(worldData(w, cur.x, cur.y, cur.z) & 15);
++        int newP = computeWireTargetPower(w, cur.x, cur.y, cur.z);
++        if (newP != oldP) {
++            worldSetBlockAndData(w, cur.x, cur.y, cur.z, RS_ID_REDSTONE_WIRE, (unsigned char)newP);
++            worldRebuildAroundNow(w, cur.x, cur.y, cur.z);
++            worldNotifyNeighborsChanged(w, cur.x, cur.y, cur.z);
++
++            // Enqueue adjacent wires (same, up, down)
++            for (int h = 0; h < 4 && tail + 3 < WIRE_QUEUE_CAP; h++) {
++                int nx = cur.x + HDX[h], nz = cur.z + HDZ[h];
++                if (worldBlock(w, nx, cur.y, nz) == RS_ID_REDSTONE_WIRE)
++                    s_wireQueue[tail++] = { nx, cur.y, nz };
++                if (cur.y + 1 < WORLD_H && worldBlock(w, nx, cur.y + 1, nz) == RS_ID_REDSTONE_WIRE)
++                    s_wireQueue[tail++] = { nx, cur.y + 1, nz };
++                if (cur.y - 1 >= 0 && worldBlock(w, nx, cur.y - 1, nz) == RS_ID_REDSTONE_WIRE)
++                    s_wireQueue[tail++] = { nx, cur.y - 1, nz };
++            }
++        }
++    }
++
++    s_wireCalculating = false;
++}
++
++// ---- Pistons (12-block push/pull solver) ------------------------------------
++
++static bool tryPushPiston(World* w, int px, int py, int pz, int dir, bool sticky) {
++    (void)sticky;
++    int bx[12], by[12], bz[12];
++    unsigned char bid[12], bdata[12];
++    int count = 0;
++
++    int cx = px + DX[dir], cy = py + DY[dir], cz = pz + DZ[dir];
++    while (count < 12) {
++        if (cy < 0 || cy >= WORLD_H) return false;
++        unsigned char id = worldBlock(w, cx, cy, cz);
++        if (id == 0) break; // empty space found
++        if (isImmovable(id)) return false;
++        if ((id == RS_ID_PISTON || id == RS_ID_PISTON_STICKY) && (worldData(w, cx, cy, cz) & 8)) {
++            return false; // extended piston cannot be pushed
++        }
++        bx[count] = cx; by[count] = cy; bz[count] = cz;
++        bid[count] = id; bdata[count] = worldData(w, cx, cy, cz);
++        count++;
++        cx += DX[dir]; cy += DY[dir]; cz += DZ[dir];
++    }
++
++    // Check if we hit the 12-block limit without finding air
++    if (count >= 12) {
++        if (cy < 0 || cy >= WORLD_H || worldBlock(w, cx, cy, cz) != 0) return false;
++    }
++
++    // Shift blocks from back to front
++    for (int i = count - 1; i >= 0; i--) {
++        int tx = bx[i] + DX[dir], ty = by[i] + DY[dir], tz = bz[i] + DZ[dir];
++        worldSetBlockAndData(w, tx, ty, tz, bid[i], bdata[i]);
++    }
++
++    // Place piston head
++    unsigned char baseData = worldData(w, px, py, pz);
++    unsigned char headData = (unsigned char)((baseData & 7) | (sticky ? 8 : 0));
++    worldSetBlockAndData(w, px + DX[dir], py + DY[dir], pz + DZ[dir], RS_ID_PISTON_HEAD, headData);
++    worldSetBlockAndData(w, px, py, pz, worldBlock(w, px, py, pz), (unsigned char)((baseData & 7) | 8));
++
++    worldUpdateLights(w);
++    worldRebuildAroundNow(w, px, py, pz);
++    worldNotifyNeighborsChanged(w, px, py, pz);
++    return true;
++}
++
++static void retractPiston(World* w, int px, int py, int pz, int dir, bool sticky) {
++    unsigned char baseData = worldData(w, px, py, pz);
++    int hx = px + DX[dir], hy = py + DY[dir], hz = pz + DZ[dir];
++    if (hy >= 0 && hy < WORLD_H && worldBlock(w, hx, hy, hz) == RS_ID_PISTON_HEAD) {
++        worldSetBlockAndData(w, hx, hy, hz, 0, 0);
++    }
++    worldSetBlockAndData(w, px, py, pz, worldBlock(w, px, py, pz), (unsigned char)(baseData & 7));
++
++    if (sticky) {
++        int gx = hx + DX[dir], gy = hy + DY[dir], gz = hz + DZ[dir];
++        if (gy >= 0 && gy < WORLD_H) {
++            unsigned char gid = worldBlock(w, gx, gy, gz);
++            unsigned char gdata = worldData(w, gx, gy, gz);
++            if (gid != 0 && !isImmovable(gid) &&
++                !((gid == RS_ID_PISTON || gid == RS_ID_PISTON_STICKY) && (gdata & 8))) {
++                worldSetBlockAndData(w, hx, hy, hz, gid, gdata);
++                worldSetBlockAndData(w, gx, gy, gz, 0, 0);
++            }
++        }
++    }
++
++    worldUpdateLights(w);
++    worldRebuildAroundNow(w, px, py, pz);
++    worldNotifyNeighborsChanged(w, px, py, pz);
++}
++
++// ---- Repeater & Torch helpers -----------------------------------------------
++
++static bool isRepeaterLocked(World* w, int x, int y, int z, int facing) {
++    // Check perpendicular repeaters pointing into the sides
++    int leftFacing = (facing + 3) & 3;
++    int rightFacing = (facing + 1) & 3;
++    int lx = x - HDX[leftFacing], lz = z - HDZ[leftFacing];
++    int rx = x - HDX[rightFacing], rz = z - HDZ[rightFacing];
++    if (worldBlock(w, lx, y, lz) == RS_ID_REPEATER_ON && (worldData(w, lx, y, lz) & 3) == leftFacing)
++        return true;
++    if (worldBlock(w, rx, y, rz) == RS_ID_REPEATER_ON && (worldData(w, rx, y, rz) & 3) == rightFacing)
++        return true;
++    return false;
++}
++
++static bool isTorchReceivingPower(World* w, int x, int y, int z) {
++    unsigned char attach = worldData(w, x, y, z) & 7;
++    // 1=E(attached to x-1), 2=W(x+1), 3=S(z-1), 4=N(z+1), 5=Floor(y-1)
++    if (attach == 1) return redstoneGetDirectSignal(w, x - 1, y, z, 5) > 0 || redstoneIsBlockPowered(w, x - 1, y, z);
++    if (attach == 2) return redstoneGetDirectSignal(w, x + 1, y, z, 4) > 0 || redstoneIsBlockPowered(w, x + 1, y, z);
++    if (attach == 3) return redstoneGetDirectSignal(w, x, y, z - 1, 3) > 0 || redstoneIsBlockPowered(w, x, y, z - 1);
++    if (attach == 4) return redstoneGetDirectSignal(w, x, y, z + 1, 2) > 0 || redstoneIsBlockPowered(w, x, y, z + 1);
++    return redstoneIsBlockPowered(w, x, y - 1, z);
++}
++
++// ---- Neighbor changed & Scheduled ticks -------------------------------------
++
++bool redstoneIsTickable(unsigned char id) {
++    return id == RS_ID_TORCH_OFF || id == RS_ID_TORCH_ON ||
++           id == RS_ID_REPEATER_OFF || id == RS_ID_REPEATER_ON ||
++           id == RS_ID_BUTTON_STONE || id == RS_ID_LAMP_ON;
++}
++
++void redstoneScheduledTick(World* w, int x, int y, int z, unsigned char id) {
++    if (!w || y < 0 || y >= WORLD_H) return;
++    unsigned char data = worldData(w, x, y, z);
++
++    if (id == RS_ID_TORCH_ON) {
++        if (isTorchReceivingPower(w, x, y, z)) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_TORCH_OFF, data);
++            isTorchBurnedOut(w, x, y, z, true);
++            worldUpdateLights(w);
++            worldRebuildAroundNow(w, x, y, z);
++            worldNotifyNeighborsChanged(w, x, y, z);
++        }
++    } else if (id == RS_ID_TORCH_OFF) {
++        if (!isTorchReceivingPower(w, x, y, z) && !isTorchBurnedOut(w, x, y, z, false)) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_TORCH_ON, data);
++            worldUpdateLights(w);
++            worldRebuildAroundNow(w, x, y, z);
++            worldNotifyNeighborsChanged(w, x, y, z);
++        }
++    } else if (id == RS_ID_REPEATER_OFF || id == RS_ID_REPEATER_ON) {
++        int facing = data & 3;
++        if (isRepeaterLocked(w, x, y, z, facing)) return;
++        int bx = x - HDX[facing], bz = z - HDZ[facing];
++        bool inPow = redstoneIsBlockPowered(w, bx, y, bz) || worldBlock(w, bx, y, bz) == RS_ID_REDSTONE_WIRE && (worldData(w, bx, y, bz) & 15) > 0;
++        int delay = (((data >> 2) & 3) + 1) * 2;
++        if (id == RS_ID_REPEATER_ON && !inPow) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_REPEATER_OFF, data);
++            worldRebuildAroundNow(w, x, y, z);
++            worldNotifyNeighborsChanged(w, x, y, z);
++        } else if (id == RS_ID_REPEATER_OFF && inPow) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_REPEATER_ON, data);
++            worldRebuildAroundNow(w, x, y, z);
++            worldNotifyNeighborsChanged(w, x, y, z);
++            worldScheduleTick(w, x, y, z, RS_ID_REPEATER_ON, delay);
++        }
++    } else if (id == RS_ID_BUTTON_STONE) {
++        if (data & 8) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_BUTTON_STONE, (unsigned char)(data & 7));
++            worldRebuildAroundNow(w, x, y, z);
++            worldNotifyNeighborsChanged(w, x, y, z);
++        }
++    } else if (id == RS_ID_LAMP_ON) {
++        if (!redstoneIsBlockPowered(w, x, y, z)) {
++            worldSetBlockAndData(w, x, y, z, RS_ID_LAMP_OFF, 0);
++            worldUpdateLights(w);
++            worldRebuildAroundNow(w, x, y, z);
++        }
++    }
++}
++
++void redstoneOnNeighborChanged(World* w, int x, int y, int z) {
++    if (!w || y < 0 || y >= WORLD_H) return;
++    unsigned char id = worldBlock(w, x, y, z);
++    unsigned char data = worldData(w, x, y, z);
++
++    switch (id) {
++        case RS_ID_REDSTONE_WIRE:
++            redstoneUpdateWire(w, x, y, z);
++            break;
++
++        case RS_ID_TORCH_ON:
++            if (isTorchReceivingPower(w, x, y, z))
++                worldScheduleTick(w, x, y, z, RS_ID_TORCH_ON, 2);
++            break;
++
++        case RS_ID_TORCH_OFF:
++            if (!isTorchReceivingPower(w, x, y, z))
++                worldScheduleTick(w, x, y, z, RS_ID_TORCH_OFF, 2);
++            break;
++
++        case RS_ID_REPEATER_OFF:
++        case RS_ID_REPEATER_ON: {
++            int facing = data & 3;
++            if (!isRepeaterLocked(w, x, y, z, facing)) {
++                int delay = (((data >> 2) & 3) + 1) * 2;
++                worldScheduleTick(w, x, y, z, id, delay);
++            }
++            break;
++        }
++
++        case RS_ID_LAMP_OFF:
++            if (redstoneIsBlockPowered(w, x, y, z)) {
++                worldSetBlockAndData(w, x, y, z, RS_ID_LAMP_ON, 0);
++                worldUpdateLights(w);
++                worldRebuildAroundNow(w, x, y, z);
++            }
++            break;
++
++        case RS_ID_LAMP_ON:
++            if (!redstoneIsBlockPowered(w, x, y, z)) {
++                worldScheduleTick(w, x, y, z, RS_ID_LAMP_ON, 4);
++            }
++            break;
++
++        case RS_ID_PISTON:
++        case RS_ID_PISTON_STICKY: {
++            bool sticky = (id == RS_ID_PISTON_STICKY);
++            int dir = data & 7;
++            if (dir >= 6) dir = 1;
++            bool extended = (data & 8) != 0;
++            bool powered = redstoneIsQuasiPowered(w, x, y, z);
++            if (powered && !extended) {
++                tryPushPiston(w, x, y, z, dir, sticky);
++            } else if (!powered && extended) {
++                retractPiston(w, x, y, z, dir, sticky);
++            }
++            break;
++        }
++
++        case RS_ID_WOOD_DOOR:
++        case RS_ID_IRON_DOOR: {
++            bool powered = redstoneIsBlockPowered(w, x, y, z);
++            bool open = (data & 4) != 0;
++            if (powered != open) {
++                unsigned char nd = (unsigned char)((data & ~4) | (powered ? 4 : 0));
++                worldSetBlockAndData(w, x, y, z, id, nd);
++                worldRebuildAroundNow(w, x, y, z);
++            }
++            break;
++        }
++
++        case RS_ID_TRAPDOOR: {
++            bool powered = redstoneIsBlockPowered(w, x, y, z);
++            bool open = (data & 4) != 0;
++            if (powered != open) {
++                unsigned char nd = (unsigned char)((data & ~4) | (powered ? 4 : 0));
++                worldSetBlockAndData(w, x, y, z, id, nd);
++                worldRebuildAroundNow(w, x, y, z);
++            }
++            break;
++        }
++
++        case RS_ID_FENCE_GATE: {
++            bool powered = redstoneIsBlockPowered(w, x, y, z);
++            bool open = (data & 4) != 0;
++            if (powered != open) {
++                unsigned char nd = (unsigned char)((data & ~4) | (powered ? 4 : 0));
++                worldSetBlockAndData(w, x, y, z, id, nd);
++                worldRebuildAroundNow(w, x, y, z);
++            }
++            break;
++        }
++
++        case RS_ID_POWERED_RAIL: {
++            bool powered = redstoneIsBlockPowered(w, x, y, z);
++            bool on = (data & 8) != 0;
++            if (powered != on) {
++                unsigned char nd = (unsigned char)((data & ~8) | (powered ? 8 : 0));
++                worldSetBlockAndData(w, x, y, z, id, nd);
++                worldRebuildAroundNow(w, x, y, z);
++            }
++            break;
++        }
++
++        default:
++            break;
++    }
++}
++
++// ---- Interactive helpers ----------------------------------------------------
++
++void redstoneToggleLever(World* w, int x, int y, int z) {
++    if (!w || worldBlock(w, x, y, z) != RS_ID_LEVER) return;
++    unsigned char d = worldData(w, x, y, z) ^ 8;
++    worldSetBlockAndData(w, x, y, z, RS_ID_LEVER, d);
++    worldRebuildAroundNow(w, x, y, z);
++    worldNotifyNeighborsChanged(w, x, y, z);
++}
++
++void redstonePressButton(World* w, int x, int y, int z) {
++    if (!w || worldBlock(w, x, y, z) != RS_ID_BUTTON_STONE) return;
++    unsigned char d = worldData(w, x, y, z);
++    if (d & 8) return;
++    worldSetBlockAndData(w, x, y, z, RS_ID_BUTTON_STONE, (unsigned char)(d | 8));
++    worldRebuildAroundNow(w, x, y, z);
++    worldNotifyNeighborsChanged(w, x, y, z);
++    worldScheduleTick(w, x, y, z, RS_ID_BUTTON_STONE, 20);
++}
++
++void redstoneCycleRepeater(World* w, int x, int y, int z) {
++    if (!w) return;
++    unsigned char id = worldBlock(w, x, y, z);
++    if (id != RS_ID_REPEATER_OFF && id != RS_ID_REPEATER_ON) return;
++    unsigned char d = worldData(w, x, y, z);
++    int delay = ((d >> 2) + 1) & 3;
++    unsigned char nd = (unsigned char)((d & 3) | (delay << 2));
++    worldSetBlockAndData(w, x, y, z, id, nd);
++    worldRebuildAroundNow(w, x, y, z);
++}
++
++// ---- Tile::tiles[] property initialization ----------------------------------
++
++void redstoneInitTileProps() {
++    auto cfg = [](int id, int shape, bool solid, bool cube, bool opaque, bool replace, unsigned char lightOp, unsigned char lightEm) {
++        Tile* t = Tile::tiles[id];
++        if (!t) return;
++        t->shape = shape;
++        t->solidPhys = solid;
++        t->cube = cube;
++        t->opaque = opaque;
++        t->replaceable = replace;
++        t->lightBlock = lightOp;
++        t->lightEmission = lightEm;
++        t->blocksLight = opaque;
++    };
++
++    cfg(RS_ID_REDSTONE_WIRE, SHAPE_RAIL,  false, false, false, false, 0, 0);
++    cfg(RS_ID_LEVER,         SHAPE_TORCH, false, false, false, false, 0, 0);
++    cfg(RS_ID_BUTTON_STONE,  SHAPE_TORCH, false, false, false, false, 0, 0);
++    cfg(RS_ID_PLATE_STONE,   SHAPE_CARPET,false, false, false, false, 0, 0);
++    cfg(RS_ID_PLATE_WOOD,    SHAPE_CARPET,false, false, false, false, 0, 0);
++    cfg(RS_ID_TORCH_OFF,     SHAPE_TORCH, false, false, false, false, 0, 0);
++    cfg(RS_ID_TORCH_ON,      SHAPE_TORCH, false, false, false, false, 0, 7);
++    cfg(RS_ID_REPEATER_OFF,  SHAPE_CARPET,true,  false, false, false, 0, 0);
++    cfg(RS_ID_REPEATER_ON,   SHAPE_CARPET,true,  false, false, false, 0, 7);
++    cfg(RS_ID_LAMP_OFF,      SHAPE_CUBE,  true,  true,  true,  false, 15, 0);
++    cfg(RS_ID_LAMP_ON,       SHAPE_CUBE,  true,  true,  true,  false, 15, 15);
++    cfg(RS_ID_PISTON,        SHAPE_CUBE,  true,  true,  true,  false, 15, 0);
++    cfg(RS_ID_PISTON_STICKY, SHAPE_CUBE,  true,  true,  true,  false, 15, 0);
++    cfg(RS_ID_PISTON_HEAD,   SHAPE_CUBE,  true,  false, false, false, 0, 0);
++}
+
+diff --git a/Makefile b/Makefile
+index 1111111..2222222 100644
+--- a/Makefile
++++ b/Makefile
+@@ -215,2 +215,3 @@
+   src/world/level/dimension/dimension.o \
+-  src/world/level/dimension/dimension_gen.o
++  src/world/level/dimension/dimension_gen.o \
++  src/world/level/redstone.o
+
+diff --git a/src/world/level/liquid.cpp b/src/world/level/liquid.cpp
+index 1111111..2222222 100644
+--- a/src/world/level/liquid.cpp
++++ b/src/world/level/liquid.cpp
+@@ -120,5 +120,7 @@
+ static void neighborChanged(World* w, int x, int y, int z) {
+     unsigned char nb = worldBlock(w, x, y, z);
+     if (isLiquidId(nb)) wakeLiquid(w, x, y, z, dynOf(nb));
+     tileNeighborChanged(w, x, y, z);
++    extern void redstoneOnNeighborChanged(World* w, int x, int y, int z);
++    redstoneOnNeighborChanged(w, x, y, z);
+ }
+@@ -340,2 +340,4 @@
+ void worldTick(World* w) {
++    extern bool redstoneIsTickable(unsigned char id);
++    extern void redstoneScheduledTick(World* w, int x, int y, int z, unsigned char id);
+     w->time++;
+@@ -375,4 +375,5 @@
+             else if (currentId == BLOCK_ORE_REDSTONE_LIT) redstoneOreRevert(w, td.x, td.y, td.z);
+             else if (currentId == BLOCK_FIRE) fireTileTick(w, td.x, td.y, td.z);
++            else if (redstoneIsTickable(currentId)) redstoneScheduledTick(w, td.x, td.y, td.z, currentId);
+             else                              tickLiquid(w, td.x, td.y, td.z, currentId);
+         }
+
+diff --git a/src/world/level/tile/tile.cpp b/src/world/level/tile/tile.cpp
+index 1111111..2222222 100644
+--- a/src/world/level/tile/tile.cpp
++++ b/src/world/level/tile/tile.cpp
+@@ -260,4 +260,6 @@
+         isEntityTile[id] = (t->getTileEntityType() != 0);
+         tiles[id] = t;
+     }
++    extern void redstoneInitTileProps();
++    redstoneInitTileProps();
+ }
