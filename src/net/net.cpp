@@ -520,6 +520,9 @@ static bool loadModules() {
     if (s_modRet1 == 0 && s_modRet2 == 0) return true;
     s_modRet1 = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
     s_modRet2 = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    // The psp-net crate loads these two as well; harmless if they fail.
+    sceUtilityLoadNetModule(PSP_NET_MODULE_PARSEURI);
+    sceUtilityLoadNetModule(PSP_NET_MODULE_HTTP);
     return s_modRet1 == 0 && s_modRet2 == 0;
 }
 
@@ -533,7 +536,11 @@ static bool netBringUp() {
         s_initRet = s_modRet1 != 0 ? s_modRet1 : s_modRet2;
         return false;
     }
-    s_initStep = 3; r = sceNetInit(128 * 1024, 0x20, 4096, 0x20, 4096);
+    s_initStep = 3; r = sceNetInit(0x20000, 0x20, 0x1000, 0x20, 0x1000);
+    if (r < 0) {                                   // maybe the modules were not linked yet: retry once
+        sceKernelDelayThread(200 * 1000);
+        r = sceNetInit(0x20000, 0x20, 0x1000, 0x20, 0x1000);
+    }
     if (r < 0) { s_initRet = r; return false; }
     s_initStep = 4; r = sceNetInetInit();
     if (r < 0) { s_initRet = r; return false; }
