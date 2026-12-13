@@ -1,0 +1,434 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/.github/workflows/build.yml
+@@ -0,0 +1,29 @@
++name: Build PSP EBOOT
++
++on:
++  push:
++    branches: [ main, master ]
++  pull_request:
++  workflow_dispatch:
++
++jobs:
++  build:
++    runs-on: ubuntu-latest
++    container:
++      image: ghcr.io/pspdev/pspdev:latest
++
++    steps:
++      - name: Checkout repository
++        uses: actions/checkout@v4
++
++      - name: Build EBOOT.PBP
++        run: |
++          make clean && make
++
++      - name: Upload EBOOT.PBP artifact
++        uses: actions/upload-artifact@v4
++        with:
++          name: Minecraft-PE-PSP-EBOOT
++          path: |
++            EBOOT.PBP
++            data/
+
+diff --git a/src/world/stats/advancements.h b/src/world/stats/advancements.h
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/world/stats/advancements.h
+@@ -0,0 +1,60 @@
++#ifndef MCPSP_WORLD_STATS_ADVANCEMENTS_H
++#define MCPSP_WORLD_STATS_ADVANCEMENTS_H
++
++#include <stdint.h>
++
++namespace Advancements {
++
++enum Id {
++    ADV_GETTING_WOOD = 0,
++    ADV_BENCHMARKING,
++    ADV_TIME_TO_MINE,
++    ADV_GETTING_AN_UPGRADE,
++    ADV_HOT_TOPIC,
++    ADV_ACQUIRE_HARDWARE,
++    ADV_TIME_TO_STRIKE,
++    ADV_MONSTER_HUNTER,
++    ADV_ARCHER,
++    ADV_DIAMONDS,
++    ADV_ICE_BUCKET,
++    ADV_INTO_THE_NETHER,
++    ADV_INTO_FIRE,
++    ADV_EYE_SPY,
++    ADV_THE_END,
++    ADV_FREE_THE_END,
++    ADV_COUNT
++};
++
++struct Def {
++    const char* title;
++    const char* subtitle;
++    short iconId;
++    short iconData;
++    bool challenge;
++};
++
++struct Toast {
++    int id;
++    float startTime;
++};
++
++void reset();
++bool isUnlocked(int id);
++int  unlockedCount();
++const Def& getDef(int id);
++
++void unlock(int id);
++void onItemPickup(int itemId, int data);
++void onItemCrafted(int itemId, int data);
++void onMobKilled(int entityTypeId);
++void onDimensionEnter(int dim);
++
++bool save(const char* absDir);
++bool load(const char* absDir);
++
++bool peekToast(Toast* out);
++void clearExpiredToast(float nowSeconds, float durationSeconds);
++
++}
++
++#endif
+
+diff --git a/src/world/stats/advancements.cpp b/src/world/stats/advancements.cpp
+new file mode 100644
+index 0000000..1111111
+--- /dev/null
++++ b/src/world/stats/advancements.cpp
+@@ -0,0 +1,196 @@
++#include "world/stats/advancements.h"
++
++#include <stdio.h>
++#include <string.h>
++
++extern float gameSeconds();
++
++namespace Advancements {
++
++static const Def s_defs[ADV_COUNT] = {
++    { "Getting Wood",        "Pick up a log block",          17,  0, false },
++    { "Benchmarking",        "Craft a crafting table",       58,  0, false },
++    { "Time to Mine!",       "Craft a wooden pickaxe",      270,  0, false },
++    { "Getting an Upgrade",  "Craft a stone pickaxe",       274,  0, false },
++    { "Hot Topic",           "Craft a furnace",              61,  0, false },
++    { "Acquire Hardware",    "Obtain an iron ingot",        265,  0, false },
++    { "Time to Strike!",     "Craft any sword",             267,  0, false },
++    { "Monster Hunter",      "Defeat a monster",            276,  0, false },
++    { "Archer",              "Craft a bow",                 261,  0, false },
++    { "DIAMONDS!",           "Obtain a diamond",            264,  0, false },
++    { "Ice Bucket",          "Obtain obsidian",              49,  0, false },
++    { "We Need to Go Deeper","Enter the Nether",             87,  0, false },
++    { "Into Fire",           "Obtain a blaze rod",          369,  0, false },
++    { "Eye Spy",             "Obtain an Eye of Ender",      381,  0, false },
++    { "The End?",            "Enter the End",               121,  0, true  },
++    { "Free the End",        "Return victorious",           122,  0, true  }
++};
++
++static uint32_t s_unlockedMask = 0;
++
++static const int TOAST_CAP = 8;
++static int s_toastQueue[TOAST_CAP];
++static int s_toastHead = 0;
++static int s_toastTail = 0;
++static int s_toastCount = 0;
++static float s_activeStart = -1.0f;
++
++static void pushToast(int id) {
++    if (s_toastCount >= TOAST_CAP) return;
++    s_toastQueue[s_toastTail] = id;
++    s_toastTail = (s_toastTail + 1) % TOAST_CAP;
++    s_toastCount++;
++    if (s_toastCount == 1) s_activeStart = gameSeconds();
++}
++
++void reset() {
++    s_unlockedMask = 0;
++    s_toastHead = 0;
++    s_toastTail = 0;
++    s_toastCount = 0;
++    s_activeStart = -1.0f;
++}
++
++bool isUnlocked(int id) {
++    if (id < 0 || id >= ADV_COUNT) return false;
++    return (s_unlockedMask & (1u << id)) != 0;
++}
++
++int unlockedCount() {
++    int c = 0;
++    for (int i = 0; i < ADV_COUNT; i++) {
++        if (isUnlocked(i)) c++;
++    }
++    return c;
++}
++
++const Def& getDef(int id) {
++    if (id < 0 || id >= ADV_COUNT) return s_defs[0];
++    return s_defs[id];
++}
++
++void unlock(int id) {
++    if (id < 0 || id >= ADV_COUNT) return;
++    uint32_t bit = (1u << id);
++    if (s_unlockedMask & bit) return;
++    s_unlockedMask |= bit;
++    pushToast(id);
++}
++
++void onItemPickup(int itemId, int /*data*/) {
++    switch (itemId) {
++        case 17:
++        case 162: unlock(ADV_GETTING_WOOD); break;
++        case 265: unlock(ADV_ACQUIRE_HARDWARE); break;
++        case 264: unlock(ADV_DIAMONDS); break;
++        case 49:  unlock(ADV_ICE_BUCKET); break;
++        case 369: unlock(ADV_INTO_FIRE); break;
++        case 381: unlock(ADV_EYE_SPY); break;
++        default: break;
++    }
++}
++
++void onItemCrafted(int itemId, int /*data*/) {
++    switch (itemId) {
++        case 58:  unlock(ADV_BENCHMARKING); break;
++        case 270: unlock(ADV_TIME_TO_MINE); break;
++        case 274: unlock(ADV_GETTING_AN_UPGRADE); break;
++        case 61:  unlock(ADV_HOT_TOPIC); break;
++        case 268:
++        case 272:
++        case 267:
++        case 276:
++        case 283: unlock(ADV_TIME_TO_STRIKE); break;
++        case 261: unlock(ADV_ARCHER); break;
++        case 381: unlock(ADV_EYE_SPY); break;
++        default: break;
++    }
++}
++
++void onMobKilled(int entityTypeId) {
++    // Hostile mobs in MCPE (32=Zombie, 33=Creeper, 34=Skeleton, 35=Spider, 36=PigZombie)
++    if (entityTypeId >= 32) {
++        unlock(ADV_MONSTER_HUNTER);
++    }
++}
++
++void onDimensionEnter(int dim) {
++    if (dim == -1) unlock(ADV_INTO_THE_NETHER);
++    else if (dim == 1) unlock(ADV_THE_END);
++}
++
++bool save(const char* absDir) {
++    if (!absDir || !absDir[0]) return false;
++    char path[384];
++    snprintf(path, sizeof(path), "%s/advancements.dat", absDir);
++    FILE* f = fopen(path, "wb");
++    if (!f) return false;
++    const uint32_t magic = 0x5644414Du; // 'MADV'
++    const uint32_t version = 1;
++    fwrite(&magic, sizeof(magic), 1, f);
++    fwrite(&version, sizeof(version), 1, f);
++    fwrite(&s_unlockedMask, sizeof(s_unlockedMask), 1, f);
++    fclose(f);
++    return true;
++}
++
++bool load(const char* absDir) {
++    reset();
++    if (!absDir || !absDir[0]) return false;
++    char path[384];
++    snprintf(path, sizeof(path), "%s/advancements.dat", absDir);
++    FILE* f = fopen(path, "rb");
++    if (!f) return false;
++    uint32_t magic = 0, version = 0, mask = 0;
++    size_t r1 = fread(&magic, sizeof(magic), 1, f);
++    size_t r2 = fread(&version, sizeof(version), 1, f);
++    size_t r3 = fread(&mask, sizeof(mask), 1, f);
++    fclose(f);
++    if (r1 == 1 && r2 == 1 && r3 == 1 && magic == 0x5644414Du && version == 1) {
++        s_unlockedMask = mask;
++        return true;
++    }
++    return false;
++}
++
++bool peekToast(Toast* out) {
++    if (s_toastCount <= 0 || !out) return false;
++    out->id = s_toastQueue[s_toastHead];
++    out->startTime = s_activeStart;
++    return true;
++}
++
++void clearExpiredToast(float nowSeconds, float durationSeconds) {
++    if (s_toastCount <= 0) return;
++    if (nowSeconds - s_activeStart < durationSeconds) return;
++    s_toastHead = (s_toastHead + 1) % TOAST_CAP;
++    s_toastCount--;
++    s_activeStart = (s_toastCount > 0) ? nowSeconds : -1.0f;
++}
++
++}
++
++bool advPeekToast(int* outId, float* outStart, const char** outTitle, const char** outSub, short* outIconId, short* outIconData, bool* outChallenge) {
++    Advancements::Toast t;
++    if (!Advancements::peekToast(&t)) return false;
++    const Advancements::Def& d = Advancements::getDef(t.id);
++    if (outId) *outId = t.id;
++    if (outStart) *outStart = t.startTime;
++    if (outTitle) *outTitle = d.title;
++    if (outSub) *outSub = d.subtitle;
++    if (outIconId) *outIconId = d.iconId;
++    if (outIconData) *outIconData = d.iconData;
++    if (outChallenge) *outChallenge = d.challenge;
++    return true;
++}
++
++void advClearExpiredToast(float nowSeconds, float durationSeconds) {
++    Advancements::clearExpiredToast(nowSeconds, durationSeconds);
++}
++
++void advOnItemPickup(int itemId, int data) { Advancements::onItemPickup(itemId, data); }
++void advOnItemCrafted(int itemId, int data) { Advancements::onItemCrafted(itemId, data); }
++void advOnMobKilled(int entityTypeId) { Advancements::onMobKilled(entityTypeId); }
++void advOnDimensionEnter(int dim) { Advancements::onDimensionEnter(dim); }
++bool advSave(const char* absDir) { return Advancements::save(absDir); }
++bool advLoad(const char* absDir) { return Advancements::load(absDir); }
+
+diff --git a/Makefile b/Makefile
+index 1111111..2222222 100644
+--- a/Makefile
++++ b/Makefile
+@@ -215,4 +215,5 @@
+   src/world/level/levelgen/feature_snow.o \
+   src/world/level/levelgen/caves.o \
+   src/world/level/dimension/dimension.o \
+-  src/world/level/dimension/dimension_gen.o
++  src/world/level/dimension/dimension_gen.o \
++  src/world/stats/advancements.o
+
+diff --git a/src/client/gui/hud.cpp b/src/client/gui/hud.cpp
+index 1111111..2222222 100644
+--- a/src/client/gui/hud.cpp
++++ b/src/client/gui/hud.cpp
+@@ -250,5 +250,37 @@
+             unsigned int color = 0x00FFFFFF | (alpha << 24);
+             fontDrawTextShadow(&s.font, textX, textY, name, color, scale);
+         }
+     }
++
++    if (s.haveFont) {
++        extern bool advPeekToast(int* outId, float* outStart, const char** outTitle, const char** outSub, short* outIconId, short* outIconData, bool* outChallenge);
++        extern void advClearExpiredToast(float nowSeconds, float durationSeconds);
++        const float TOAST_DUR = 4.0f;
++        float now = gameSeconds();
++        advClearExpiredToast(now, TOAST_DUR);
++        int tid = 0; float tstart = 0.0f; const char* ttitle = 0; const char* tsub = 0; short ticon = 0, tdata = 0; bool tchal = false;
++        if (advPeekToast(&tid, &tstart, &ttitle, &tsub, &ticon, &tdata, &tchal)) {
++            float age = now - tstart;
++            float slide = 1.0f;
++            if (age < 0.35f) slide = age / 0.35f;
++            else if (age > TOAST_DUR - 0.35f) slide = (TOAST_DUR - age) / 0.35f;
++            if (slide < 0.0f) slide = 0.0f;
++            if (slide > 1.0f) slide = 1.0f;
++            const float w = 160.0f, h = 32.0f;
++            const float x = 480.0f - (w + 6.0f) * slide;
++            const float y = 6.0f;
++            guiFill(x, y, w, h, 0xE0202020u);
++            guiFill(x, y, w, 1.0f, 0xFF555555u);
++            guiFill(x, y + h - 1.0f, w, 1.0f, 0xFF555555u);
++            guiFill(x, y, 1.0f, h, 0xFF555555u);
++            guiFill(x + w - 1.0f, y, 1.0f, h, 0xFF555555u);
++            if (ticon > 0) {
++                ItemInstance iconItem(ticon, 1, tdata);
++                drawGuiItem(s.font, iconItem, x + 6.0f, y + 8.0f, 16.0f, 0xFFFFFFFFu, false);
++            }
++            unsigned int hdrCol = tchal ? 0xFFFF55FFu : 0xFF55FFFFu;
++            fontDrawTextShadow(&s.font, x + 26.0f, y + 5.0f, tchal ? "Challenge Complete!" : "Advancement Made!", hdrCol, 1.0f);
++            fontDrawTextShadow(&s.font, x + 26.0f, y + 17.0f, ttitle ? ttitle : "", 0xFFFFFFFFu, 1.0f);
++        }
++    }
+ }
+
+diff --git a/src/world/level/storage/level_storage.cpp b/src/world/level/storage/level_storage.cpp
+index 1111111..2222222 100644
+--- a/src/world/level/storage/level_storage.cpp
++++ b/src/world/level/storage/level_storage.cpp
+@@ -35,5 +35,7 @@
+     saveChunks(w, !fullSave);
+     bool ok = saveLevelDat(w, absDir, seed, gameType, levelName);
+     saveEntities(w, dimDir);
++    extern bool advSave(const char* absDir);
++    advSave(absDir);
+     return ok;
+ }
+@@ -110,4 +110,6 @@
+     worldUpdateSkyDarken(w);
+     loadEntities(w, dimDir);
++    extern bool advLoad(const char* absDir);
++    advLoad(absDir);
+     return true;
+ }
+
+diff --git a/src/world/level/dimension/dimension.cpp b/src/world/level/dimension/dimension.cpp
+index 1111111..2222222 100644
+--- a/src/world/level/dimension/dimension.cpp
++++ b/src/world/level/dimension/dimension.cpp
+@@ -120,5 +120,7 @@
+ void arrive(World* w) {
+     LocalPlayer* p = g_level.player;
+     s_pending = false;
+     s_portalTicks = 0;
+     s_mustLeave = false;
++    extern void advOnDimensionEnter(int dim);
++    advOnDimensionEnter(current());
+
+diff --git a/src/world/entity/item_entity.cpp b/src/world/entity/item_entity.cpp
+index 1111111..2222222 100644
+--- a/src/world/entity/item_entity.cpp
++++ b/src/world/entity/item_entity.cpp
+@@ -80,5 +80,7 @@
+                 if (!g_level.player->inventory->isCreative()) {
+                     ItemInstance stack(item);
+                     if (!g_level.player->inventory->add(stack)) return;
+                     g_level.player->inventory->ensureHotbar(item.id, item.data);
+                 }
++                extern void advOnItemPickup(int itemId, int data);
++                advOnItemPickup(item.id, item.data);
+
+diff --git a/src/client/gui/screens/screen_craft.cpp b/src/client/gui/screens/screen_craft.cpp
+index 1111111..2222222 100644
+--- a/src/client/gui/screens/screen_craft.cpp
++++ b/src/client/gui/screens/screen_craft.cpp
+@@ -150,5 +150,7 @@
+     if (!g_level.player->inventory->add(res)) g_level.player->drop(new ItemInstance(res));
++    extern void advOnItemCrafted(int itemId, int data);
++    advOnItemCrafted(result.id, result.data);
+     soundPlay("random.click", 1.0f, 1.0f);
+     s_pressAnim = 8;
+     recheckRecipes();
+ }
+
+diff --git a/src/world/entity/mob.cpp b/src/world/entity/mob.cpp
+index 1111111..2222222 100644
+--- a/src/world/entity/mob.cpp
++++ b/src/world/entity/mob.cpp
+@@ -120,4 +120,8 @@
+ void Mob::die(Entity* source) {
+-    if (source) source->awardKillScore(this, 0);
++    if (source) {
++        source->awardKillScore(this, 0);
++        extern void advOnMobKilled(int entityTypeId);
++        advOnMobKilled(getEntityTypeId());
++    }
+     if (!level->isClientSide && !isBaby()) dropDeathLoot();
+ }
