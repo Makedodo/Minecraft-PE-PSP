@@ -2,6 +2,7 @@
 #include "world/level/dimension/dimension.h"
 #include "client/player/player.h"
 #include "net/net.h"
+#include "client/achievements/achievements.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
@@ -181,6 +182,7 @@ static void runTicks(MenuState& s, unsigned int btn, unsigned char lx, unsigned 
         if (g_level.player) g_level.player->aiStep(btn, lx, ly, rx, ry);
         Dimension::tickPlayer();
         Net::tick();
+        achTick();
         profEnd(PROF_TPLAYER);
 
         g_world.simTick = true;

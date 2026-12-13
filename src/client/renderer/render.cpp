@@ -63,6 +63,7 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 #include "client/gui/hud.h"
 #include "client/gui/inventory_ui.h"
 #include "net/net.h"
+#include "client/achievements/achievements.h"
 
 Texture g_terrain;
 bool    g_haveTerrain = false;
@@ -2048,5 +2049,6 @@ void gameRender(MenuState& s) {
     if (g_worldBuilt && !g_photoPending && !g_hideGui) {
         if (g_invOpen) inventoryDraw(s);
         hotbarDraw(s);
+        achDrawToast(s);
     }
 }

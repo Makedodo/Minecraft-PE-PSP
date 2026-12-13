@@ -10,6 +10,7 @@
 #include "gpu/sprite.h"
 #include "platform/audio/sound.h"
 #include "gpu/gui_atlas.h"
+#include "client/achievements/achievements.h"
 
 bool g_paused        = false;
 int  g_pauseSel      = 0;
@@ -19,7 +20,7 @@ int  g_quitConfirmSel = 1;
 bool g_optionsOpen   = false;
 
 static const char* const kPauseButtons[] = {
-    "Back to game", "Options", "Save", "Quit to title",
+    "Back to game", "Options", "Achievements", "Save", "Quit to title",
 };
 static const int PAUSE_BUTTONS = (int)(sizeof(kPauseButtons) / sizeof(kPauseButtons[0]));
 
@@ -78,6 +79,8 @@ void PauseScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int )
         return;
     }
 
+    if (g_achOpen) { achListInput(pressed); return; }
+
     const int selBefore = g_pauseSel;
     if ((pressed & PSP_CTRL_UP)   && g_pauseSel > 0)                  g_pauseSel--;
     if ((pressed & PSP_CTRL_DOWN) && g_pauseSel < PAUSE_BUTTONS - 1)  g_pauseSel++;
@@ -97,8 +100,9 @@ void PauseScreen::handleInput(MenuState& s, unsigned int pressed, unsigned int )
                 g_optionsOpen = true;
                 g_paused = false;
                 break;
-            case 2: g_saveRequested = true; g_paused = false; break;
-            case 3: g_quitConfirm = true; g_quitConfirmSel = 1; break;
+            case 2: g_achOpen = true; break;
+            case 3: g_saveRequested = true; g_paused = false; break;
+            case 4: g_quitConfirm = true; g_quitConfirmSel = 1; break;
         }
     }
     if (pressed & PSP_CTRL_TRIANGLE) {
@@ -193,6 +197,8 @@ void PauseScreen::renderContent(MenuState& s) {
             guiTButtonLabel(s, bx, by, btnW, btnH, clabels[i], hover, true);
         }
     }
+
+    if (g_achOpen) achListDraw(s);
 
     {
         ButtonHint h[3];

@@ -35,6 +35,7 @@
 #include "platform/time.h"
 #include <cstring>
 #include "client/gamemode/click_repeat.h"
+#include "client/achievements/achievements.h"
 
 static Mob* nearbyTripodCamera() {
     if (!g_level.player) return 0;
@@ -240,6 +241,7 @@ static void breakTargetedBlock(const BlockHit& hit) {
         if (couldDestroy && normalDrops)
             worldSpawnResources(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
 
+        if (couldDestroy) achOnBreak(brokenId);
         if (couldDestroy && brokenId == BLOCK_TOPSNOW && !g_gameMode->isCreative())
             Tile::popResource(hit.x, hit.y, hit.z, ItemInstance(ITEM_SNOWBALL, 1, 0));
         worldNotifyNeighborsChanged(&g_world, hit.x, hit.y, hit.z);

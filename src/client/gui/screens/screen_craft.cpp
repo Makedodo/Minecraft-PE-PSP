@@ -12,6 +12,7 @@
 #include "gpu/sprite.h"
 #include "platform/audio/sound.h"
 #include "world/item/crafting/recipes.h"
+#include "client/achievements/achievements.h"
 #include "world/level/tile/material.h"
 #include "world/item/item.h"
 #include "world/item/bucket_item.h"
@@ -196,6 +197,7 @@ static void craftSelectedItem() {
     ItemInstance res(result.id, result.count, result.data);
 
     if (!g_level.player->inventory->add(res)) g_level.player->drop(new ItemInstance(res));
+    achOnCraft(result.id);
     soundPlay("random.click", 1.0f, 1.0f);
     s_pressAnim = 8;
     recheckRecipes();
