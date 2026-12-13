@@ -526,7 +526,8 @@ static bool loadModules() {
     return s_modRet1 == 0 && s_modRet2 == 0;
 }
 
-void preload() { loadModules(); }
+static bool netBringUp();
+void preload() { loadModules(); netBringUp(); }   // init right at start, memory is free
 
 static bool netBringUp() {
     if (s_netUp) return true;
