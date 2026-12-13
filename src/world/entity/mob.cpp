@@ -1,5 +1,6 @@
 
 #include "world/nametag/nametag.h"
+#include "world/xp/xp.h"
 #include "world/entity/animal/sheep.h"
 #include "world/entity/entity_types.h"
 #include <cstring>
@@ -543,6 +544,7 @@ void Mob::knockback(Entity* , int , float kxd, float kzd) {
 
 void Mob::die(Entity* source) {
     if (source) source->awardKillScore(this, 0);
+    if (source && source->isPlayer() && !level->isClientSide) xpOnKill(getEntityTypeId(), getEntityTypeId() >= 32 && getEntityTypeId() <= 36);
     if (!level->isClientSide && !isBaby()) dropDeathLoot();
 }
 

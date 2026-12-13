@@ -1,5 +1,7 @@
 #include "world/item/item_instance.h"
 #include "world/item/item.h"
+#include "world/enchant/enchant.h"
+#include <cstdlib>
 #include "world/item/bucket_item.h"
 #include "world/level/tile/tile.h"
 
@@ -22,6 +24,13 @@ int ItemInstance::getMaxStackSize() const {
 void ItemInstance::hurt(int amount) {
     Item* it = getItem();
     if (!it || it->maxDamage <= 0) return;
+    int lvl = enchLevelOf(this, ENCH_UNBREAKING);
+    if (lvl > 0) {                       // Unbreaking: chance to skip each point
+        int kept = 0;
+        for (int i = 0; i < amount; i++) if (rand() % (lvl + 1) == 0) kept++;
+        amount = kept;
+        if (amount <= 0) return;
+    }
     data += amount;
     if (data > it->maxDamage) { count--; data = 0; }
 }
@@ -29,6 +38,7 @@ void ItemInstance::hurt(int amount) {
 ItemInstance ItemInstance::remove(int n) {
     if (n > count) n = count;
     ItemInstance out(id, (short)n, data);
+    out.ench = ench;
     count -= n;
     if (count <= 0) setNull();
     return out;

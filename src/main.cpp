@@ -515,7 +515,8 @@ int main(int argc, char* argv[]) {
 
         extern bool g_invOpen, g_chestOpen, g_furnaceOpen, g_craftOpen, g_armorOpen;
         extern bool g_paused, g_optionsOpen;
-        bool inGameMenu = g_invOpen || g_chestOpen || g_furnaceOpen || g_craftOpen ||
+        extern bool g_anvilOpen;
+        bool inGameMenu = g_anvilOpen || g_invOpen || g_chestOpen || g_furnaceOpen || g_craftOpen ||
                           g_armorOpen || g_paused || g_optionsOpen;
 
         if (menuScreen(s.screen) || inGameMenu) {

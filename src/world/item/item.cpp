@@ -129,6 +129,7 @@ void Item::initItems() {
 
     new BowlFoodItem(ITEM_BEETROOT_SOUP, 8,   ic(3, 12));
 
+    new SimpleItem(ITEM_ENCHANTED_BOOK, ic(0, 10), 1, 0, false);
     new SimpleItem(ITEM_NAME_TAG,       ic(1, 9), 64, 0, false);
     new SimpleItem(ITEM_ARROW,          ic(5, 2));
     new SimpleItem(ITEM_COAL,           ic(7, 0));

@@ -1,5 +1,6 @@
 #include "client/achievements/achievements.h"
 #include "world/nametag/nametag.h"
+#include "world/xp/xp.h"
 #include "world/level/dimension/dimension.h"
 #include "world/level/storage/level_storage.h"
 #include "platform/power.h"
@@ -187,6 +188,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
+            if (it->ench) slot->putByte("Ench", (char)it->ench);
             inv->add(slot);
         }
     } else {
@@ -209,6 +211,7 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
+            if (it->ench) slot->putByte("Ench", (char)it->ench);
             inv->add(slot);
         }
     }
@@ -257,7 +260,7 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     return writeDatFile(absDir, "level.dat", head, 8, mw);
 }
 
-struct SavedSlot { short id; short damage; short count; bool used; };
+struct SavedSlot { short id; short damage; short count; bool used; unsigned char ench; };
 static SavedSlot g_loadedHotbar[Inventory::HOTBAR];
 static SavedSlot g_loadedStorage[Inventory::SURVIVAL_SLOTS];
 static int       g_loadedLinks[Inventory::HOTBAR];
@@ -337,6 +340,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedStorage[si].damage = slot->getShort("Damage");
                     g_loadedStorage[si].count  = cnt;
                     g_loadedStorage[si].used   = true;
+                    g_loadedStorage[si].ench   = slot->contains("Ench") ? (unsigned char)slot->getByte("Ench") : 0;
                 } else {
                     if (si < 0 || si >= Inventory::HOTBAR) continue;
                     g_loadedHotbar[si].id     = slot->getShort("id");
@@ -344,6 +348,7 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
 
                     g_loadedHotbar[si].count  = (unsigned char)slot->getByte("Count");
                     g_loadedHotbar[si].used   = true;
+                    g_loadedHotbar[si].ench   = slot->contains("Ench") ? (unsigned char)slot->getByte("Ench") : 0;
                 }
             }
 
@@ -482,6 +487,7 @@ bool save(World* w, const char* absDir, long seed, int gameType, const char* lev
     bool ok = saveLevelDat(w, absDir, seed, gameType, levelName);
     saveEntities(w, dimDir);
     achBindWorld(absDir);
+    xpBindWorld(absDir);
     nameTagBind(absDir, false);
     nameTagSave();
     return ok;
@@ -511,6 +517,7 @@ void applyLoadedHotbar() {
             ItemInstance stack(g_loadedStorage[s].id,
                                g_loadedStorage[s].count,
                                g_loadedStorage[s].damage);
+            stack.ench = g_loadedStorage[s].ench;
             g_level.player->inventory->setItem(
                 s + g_level.player->inventory->firstGridSlot(), &stack);
         }
@@ -526,6 +533,7 @@ void applyLoadedHotbar() {
         int n = g_loadedHotbar[i].count;
         if (n <= 0) n = 1;
         ItemInstance stack(g_loadedHotbar[i].id, (short)n, g_loadedHotbar[i].damage);
+        stack.ench = g_loadedHotbar[i].ench;
         g_level.player->inventory->setItem(slot, &stack);
         g_level.player->inventory->linkSlot(i, slot);
     }
@@ -559,6 +567,7 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
     worldUpdateSkyDarken(w);
     loadEntities(w, dimDir);
     achBindWorld(absDir);
+    xpBindWorld(absDir);
     nameTagBind(absDir, true);
     return true;
 }

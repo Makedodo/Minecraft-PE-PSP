@@ -441,6 +441,12 @@ int meshPass(const World* w, int ox, int oz, int y0, int y1, ChunkVertex* out, i
             continue;
         }
 
+        if (layer == 0 && id == BLOCK_ANVIL) {
+            if (out && n + 108 > cap) return -1;
+            n = emitAnvil(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n);
+            continue;
+        }
+
         if (layer == 0 && (isSlab(id) || isStairs(id))) {
             if (out && n + 108 > cap) return -1;
             n = isSlab(id) ? emitSlab(w, gx, y, gz, id, worldData(w, gx, y, gz), out, n)
@@ -750,6 +756,11 @@ int meshSectionSink(const World* w, int ox, int oz, int y0, int y1,
                 if (!sinkReserve(&sk, 0, 108)) return -1;
                 no = isSlab(id) ? emitSlab(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[0], no)
                                 : emitStairs(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[0], no);
+                continue;
+
+            case BLOCK_ANVIL:
+                if (!sinkReserve(&sk, 0, 108)) return -1;
+                no = emitAnvil(w, gx, y, gz, id, worldData(w, gx, y, gz), sk.buf[0], no);
                 continue;
 
             case BLOCK_GLASS_PANE: case BLOCK_IRON_BARS:

@@ -13,6 +13,7 @@
 #define II_SPAWN_EGG_OVERLAY  149
 
 #define II_NAME_TAG            20
+#define II_ENCH_BOOK           21
 #define II_TILE_BED           153
 #define II_TILE_DEAD_SHRUB     84
 #define II_TILE_DOOR_WOOD     152
@@ -51,7 +52,7 @@ static const short kItemIcon[256] = {
       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
       -1,   -1,   -1,   -1,   -1,   -1,   -1,  118,
      119,  120,   -1,   -1,   -1,   -1,   -1,   -1,
-     121,   -1,   -1,   -1,   -1,  111,  112,   -1,
+     121,   -1,   -1,   21,   -1,  111,  112,   -1,
       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,
       -1,   -1,   -1,   -1,   -1,   20,   -1,   -1,
       -1,   -1,   -1,   -1,   -1,   -1,   -1,   -1,

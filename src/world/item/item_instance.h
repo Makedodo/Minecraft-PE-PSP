@@ -9,9 +9,10 @@ struct ItemInstance {
     short id;
     short count;
     short data;
+    unsigned char ench;   // (enchantId << 4) | level, 0 = none
 
-    ItemInstance() : id(0), count(0), data(0) {}
-    ItemInstance(short id, short count, short data) : id(id), count(count), data(data) {}
+    ItemInstance() : id(0), count(0), data(0), ench(0) {}
+    ItemInstance(short id, short count, short data) : id(id), count(count), data(data), ench(0) {}
 
     Item* getItem() const;
 
@@ -19,10 +20,10 @@ struct ItemInstance {
                float clickX, float clickY, float clickZ);
 
     bool isNull() const { return id == 0 || count <= 0; }
-    void setNull() { id = 0; count = 0; data = 0; }
+    void setNull() { id = 0; count = 0; data = 0; ench = 0; }
 
     bool matches(const ItemInstance* o) const {
-        return o && id == o->id && data == o->data;
+        return o && id == o->id && data == o->data && ench == o->ench;
     }
 
     int  getMaxStackSize() const;

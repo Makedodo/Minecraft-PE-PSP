@@ -65,6 +65,7 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 #include "net/net.h"
 #include "client/achievements/achievements.h"
 #include "client/renderer/entity/mob_label.h"
+#include "world/xp/xp.h"
 
 Texture g_terrain;
 bool    g_haveTerrain = false;
@@ -1620,7 +1621,8 @@ void gameRender(MenuState& s) {
         }
     }
 
-    if (g_craftOpen || g_armorOpen || g_furnaceOpen || g_chestOpen) {
+    extern bool g_anvilOpen;
+    if (g_anvilOpen || g_craftOpen || g_armorOpen || g_furnaceOpen || g_chestOpen) {
 
         if (g_worldBuilt && g_level.player)
             worldRebuildStep(&g_world, g_level.player->x, g_level.player->y,
@@ -2052,6 +2054,7 @@ void gameRender(MenuState& s) {
         if (g_invOpen) inventoryDraw(s);
         hotbarDraw(s);
         mobLabelsDraw(s);
+        xpDrawBar(s);
         achDrawToast(s);
     }
 }

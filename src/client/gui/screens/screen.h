@@ -35,6 +35,8 @@ void addServerFormReset(MenuState& s);
 Screen& optionsScreen();
 Screen& pauseScreen();
 Screen& craftScreen();
+Screen& anvilScreen();
+void anvilOpen();
 Screen& furnaceScreen();
 Screen& chestScreen();
 Screen& armorScreen();

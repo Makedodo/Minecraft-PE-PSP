@@ -969,7 +969,7 @@ struct WorkbenchTile : Tile { WorkbenchTile(unsigned char i) : Tile(i) {}
         return true;
     } };
 
-struct AnvilTile : Tile { AnvilTile(unsigned char i) : Tile(i) {}
+struct AnvilTile : Tile { AnvilTile(unsigned char i) : Tile(i) { shape = SHAPE_CAKE; }
     bool use(World*, int, int, int, Player*) {
         if (g_gameMode) guiOpenAnvil();
         return true;
@@ -1277,7 +1277,7 @@ static bool rawCube(unsigned char id) {
     if (id == BLOCK_FIRE) return false;
     if (isSign(id)) return false;
     if (id == BLOCK_CHEST) return false;
-    if (id == BLOCK_CAKE) return false;
+    if (id == BLOCK_CAKE || id == BLOCK_ANVIL) return false;
     if (isRail(id)) return false;
     if (isCarpet(id)) return false;
     return true;
@@ -1288,7 +1288,7 @@ static bool rawOpaque(unsigned char id) {
            !isCrossShaped(id) && id != BLOCK_CACTUS && id != BLOCK_TOPSNOW && id != BLOCK_REEDS &&
            !isSlab(id) && !isStairs(id) && id != BLOCK_FENCE && id != BLOCK_LADDER && id != BLOCK_TORCH &&
            !isDoor(id) && !isTrapdoor(id) && !isFenceGate(id) && !isBed(id) && id != BLOCK_FARMLAND &&
-           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE &&
+           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE && id != BLOCK_ANVIL &&
            !isRail(id) && !isCarpet(id) &&
            !isWall(id);
 }
@@ -1309,7 +1309,7 @@ static int rawLightOpacity(unsigned char id) {
         isFence(id) || isWall(id) || isStairs(id) || isSlab(id) || isDoor(id) ||
         isTrapdoor(id) || isFenceGate(id) || id == BLOCK_LADDER || id == BLOCK_TORCH || isBed(id) ||
         id == BLOCK_FARMLAND || isSign(id) || id == BLOCK_FIRE ||
-        id == BLOCK_CHEST || id == BLOCK_CAKE || isRail(id) ||
+        id == BLOCK_CHEST || id == BLOCK_CAKE || id == BLOCK_ANVIL || isRail(id) ||
         isCarpet(id)) return 0;
     return 15;
 }

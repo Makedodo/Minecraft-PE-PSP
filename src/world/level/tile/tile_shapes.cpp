@@ -158,6 +158,15 @@ int stairShapeBoxes(const World* w, int gx, int y, int gz, unsigned char data, f
     return n;
 }
 
+void anvilBoxes(unsigned char data, float x, float y, float z, float out[3][6]) {
+    // base, waist, top. Data bit 0 turns the long axis from X to Z.
+    const float P = 1.0f / 16.0f;
+    SET(out[0], x + 2*P, y,        z + 2*P, x + 14*P, y + 4*P,  z + 14*P);
+    SET(out[1], x + 4*P, y + 4*P,  z + 4*P, x + 12*P, y + 10*P, z + 12*P);
+    if (data & 1) SET(out[2], x + 3*P,  y + 10*P, z,       x + 13*P, y + 16*P, z + 1.0f);
+    else          SET(out[2], x,        y + 10*P, z + 3*P, x + 1.0f, y + 16*P, z + 13*P);
+}
+
 int tileShapeBoxes(const World* w, int x, int y, int z, unsigned char id,
                    unsigned char data, float out[3][6]) {
     if (id == BLOCK_AIR) return 0;
@@ -192,6 +201,9 @@ int tileShapeBoxes(const World* w, int x, int y, int z, unsigned char id,
         else if (face == 4) SET(out[0], x + 1.0f - d0, y + h0, z + 0.0f, x + 1.0f, y + h1, z + 1.0f);
         else                SET(out[0], x + 0.0f, y + h0, z + 0.0f, x + d0, y + h1, z + 1.0f);
         return 1;
+    } else if (id == BLOCK_ANVIL) {
+        anvilBoxes(data, x, y, z, out);
+        return 3;
     } else if (id == BLOCK_CAKE) {
 
         unsigned char data = worldData(w, x, y, z) & 7;

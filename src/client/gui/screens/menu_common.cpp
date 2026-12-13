@@ -17,6 +17,9 @@
 #include "gpu/button_icons.h"
 #include "world/level/tile/entity/sign_tile_entity.h"
 #include "world/nametag/nametag.h"
+#include "world/xp/xp.h"
+#include "client/gamemode/gamemode.h"
+#include "client/gui/screens/screen.h"
 #include "world/item/item.h"
 #include "client/achievements/achievements.h"
 #include "platform/audio/sound.h"
@@ -420,6 +423,7 @@ bool menuOskUpdate(MenuState& s) {
                 } else {
                     sel->data = d;
                 }
+                if (!(g_gameMode && g_gameMode->isCreative())) xpSpendLevels(1);
                 soundPlay("random.click", 1.0f, 1.0f);
                 hudChatMessage("Name tag renamed.");
                 achOnAnvil();
@@ -597,12 +601,5 @@ void guiOpenCrafting(bool stonecutter) {
 void guiChatMessage(const char* msg) { hudChatMessage(msg); }
 
 void guiOpenAnvil() {
-    if (!g_level.player) return;
-    ItemInstance* sel = g_level.player->inventory->getSelected();
-    if (!sel || sel->isNull() || sel->id != ITEM_NAME_TAG) {
-        hudChatMessage("Hold a Name Tag to rename it here.");
-        return;
-    }
-    const char* cur = nameTagGet(sel->data);
-    startOsk(OSK_TARGET_ANVIL, "Name tag:", cur ? cur : "", NAMETAG_LEN - 1);
+    if (g_level.player) anvilOpen();
 }

@@ -1,9 +1,11 @@
 
+extern bool g_anvilOpen;
 #include "world/level/dimension/dimension.h"
 #include "client/player/player.h"
 #include "net/net.h"
 #include "client/achievements/achievements.h"
 #include "world/nametag/nametag.h"
+#include "world/xp/xp.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
@@ -99,6 +101,7 @@ void releaseWorldAndPlayer() {
     Net::shutdown();
     achReset();
     nameTagReset();
+    xpReset();
     extern void skyFreeStars(void);
     extern void cloudFreeMesh(void);
     skyFreeStars();
@@ -114,7 +117,7 @@ void releaseWorldAndPlayer() {
 }
 
 void unloadWorldForTravel() {
-    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = false;
+    g_invOpen = g_craftOpen = g_armorOpen = g_furnaceOpen = g_anvilOpen = false;
     g_uiParentIsInventory = false;
     chestClose();
     signStopEdit();
@@ -281,6 +284,11 @@ void gameUpdate(MenuState& s, unsigned int pressed, const SceCtrlData& padIn) {
         return;
     }
 
+    if (g_anvilOpen) {
+        anvilScreen().handleInput(s, uiPressed, uiHeld);
+        runTicks(s, 0, 128, 128);
+        return;
+    }
     if (g_craftOpen) {
         craftScreen().handleInput(s, uiPressed, uiHeld);
         runTicks(s, 0, 128, 128);

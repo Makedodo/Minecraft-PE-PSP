@@ -835,3 +835,17 @@ int emitTorch(const World* w, int gx, int y, int gz, unsigned char id, unsigned 
 
     return n;
 }
+
+int emitAnvil(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n) {
+    float b[3][6];
+    anvilBoxes(data, 0.0f, 0.0f, 0.0f, b);
+    for (int i = 0; i < 3; i++) {
+        int hidden = 0;
+        if (i == 1) hidden = (1 << F_DOWN) | (1 << F_TOP);
+        else if (i == 2) hidden = (1 << F_DOWN);
+        int mask = (1 << F_LEFT) | (1 << F_RIGHT) | (1 << F_BACK) | (1 << F_FORWARD) | (1 << F_TOP) | (1 << F_DOWN);
+        n = emitPartialBox(w, gx, y, gz, id, data, b[i][0], b[i][1], b[i][2], b[i][3], b[i][4], b[i][5],
+                           mask, hidden, out, n, true);
+    }
+    return n;
+}

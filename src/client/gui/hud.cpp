@@ -22,6 +22,7 @@
 #include "client/renderer/entity/player_model.h"
 #include "gpu/spawn_egg_colors.h"
 #include "world/nametag/nametag.h"
+#include "world/enchant/enchant.h"
 
 #define CHAT_LINES  10
 #define CHAT_S      1.0f
@@ -456,6 +457,7 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_HOE_GOLD: return "Golden Hoe";
             case ITEM_FLINT_AND_STEEL: return "Flint and Steel";
             case ITEM_SHEARS: return "Shears";
+            case ITEM_ENCHANTED_BOOK: return "Enchanted Book";
             case ITEM_NAME_TAG: { const char* n = nameTagGet(data); return n ? n : "Name Tag"; }
             case ITEM_COMPASS: return "Compass";
             case ITEM_CLOCK: return "Clock";
@@ -786,6 +788,7 @@ const char* getBlockDescription(short id, unsigned char data) {
             case ITEM_HOE_DIAMOND: case ITEM_HOE_GOLD:
                 return "Used to till dirt and grass blocks to prepare for crops.";
             case ITEM_FLINT_AND_STEEL: return "Used to detonate TNT.";
+            case ITEM_ENCHANTED_BOOK: { static char eb[48]; enchText((unsigned char)data, eb, sizeof eb); return eb; }
             case ITEM_NAME_TAG: return "Use on a mob to name it. Rename it on an anvil first.";
             case ITEM_SHEARS: return "Used to obtain wool from sheep and to harvest placeable Leaf blocks.";
             case ITEM_COMPASS: return "Points to your start point.";
@@ -989,6 +992,9 @@ void drawGuiItem(Font& font, const ItemInstance& item, float x, float y, float s
     if (showCount && item.count > 1) drawStackCount(font, item.count, x, y, sizePx);
     drawDurabilityBar(item.id, item.data, x, y, sizePx);
 }
+
+float hudHotbarTop() { return HUD_HOTBAR_TOP; }
+float hudHotbarWidth() { return 20.0f * HUD_N * HB_S; }
 
 void hotbarDraw(MenuState& s) {
     if (!s.haveGui) return;

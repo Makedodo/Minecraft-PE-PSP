@@ -10,6 +10,8 @@ void guiFillGradient(float x, float y, float w, float h, unsigned int topColor, 
 
 void guiScrollbar(float x, float y, float w, float h, float contentH, float scroll,
                   unsigned int alpha = 255);
+float hudHotbarTop();
+float hudHotbarWidth();
 void drawBlockIcon(short id, unsigned char data, float x, float y, float sizePx, unsigned int colorTint = 0xFFFFFFFFu);
 void drawStackCount(Font& font, int count, float slotX, float slotY, float size);
 

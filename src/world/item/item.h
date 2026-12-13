@@ -103,7 +103,8 @@ enum {
     ITEM_BEETROOT       = 457,
     ITEM_SEEDS_BEETROOT = 458,
     ITEM_BEETROOT_SOUP  = 459,
-    ITEM_NAME_TAG       = 421
+    ITEM_NAME_TAG       = 421,
+    ITEM_ENCHANTED_BOOK = 403
 };
 
 enum { DYE_WHITE = 15 };

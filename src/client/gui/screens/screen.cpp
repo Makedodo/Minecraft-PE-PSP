@@ -8,6 +8,7 @@
 #include <pspgu.h>
 
 extern bool g_worldBuilt;
+extern bool g_anvilOpen;
 extern bool g_craftOpen, g_armorOpen, g_furnaceOpen, g_chestOpen, g_deadScreen;
 
 void Screen::render(MenuState& s) {
@@ -51,6 +52,7 @@ Screen* overlayScreen() {
     if (g_optionsOpen)  return &optionsScreen();
     if (g_worldBuilt && g_level.player && g_level.player->isSleeping())
         return &inBedScreen();
+    if (g_anvilOpen)    return &anvilScreen();
     if (g_craftOpen)    return &craftScreen();
     if (g_armorOpen)    return &armorScreen();
     if (g_furnaceOpen)  return &furnaceScreen();

@@ -37,6 +37,8 @@
 #include "client/gamemode/click_repeat.h"
 #include "client/achievements/achievements.h"
 #include "world/nametag/nametag.h"
+#include "world/enchant/enchant.h"
+#include "world/xp/xp.h"
 #include "world/entity/mob.h"
 
 static Mob* nearbyTripodCamera() {
@@ -243,7 +245,7 @@ static void breakTargetedBlock(const BlockHit& hit) {
         if (couldDestroy && normalDrops)
             worldSpawnResources(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
 
-        if (couldDestroy) achOnBreak(brokenId);
+        if (couldDestroy) { achOnBreak(brokenId); xpOnBreak(brokenId); }
         if (couldDestroy && brokenId == BLOCK_TOPSNOW && !g_gameMode->isCreative())
             Tile::popResource(hit.x, hit.y, hit.z, ItemInstance(ITEM_SNOWBALL, 1, 0));
         worldNotifyNeighborsChanged(&g_world, hit.x, hit.y, hit.z);
@@ -286,6 +288,7 @@ static bool continueMining(const BlockHit& hit) {
     Item* it = (sel && sel->id > 0 && sel->id < 4096) ? Item::items[sel->id] : nullptr;
     bool canDestroy = !tileNeedsTool(id, data) || (it && it->canDestroySpecial(id));
     float speed = canDestroy ? (it ? it->getDestroySpeed(id) : 1.0f) : 1.0f;
+    if (canDestroy && sel) speed *= 1.0f + 0.4f * enchLevelOf(sel, ENCH_EFFICIENCY);
 
     float perTick = (speed / dt) / (canDestroy ? 30.0f : 100.0f);
 
