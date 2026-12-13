@@ -1,0 +1,28 @@
+diff --git a/.github/workflows/build.yml b/.github/workflows/build.yml
+index 0124a29..690da8a 100644
+--- a/.github/workflows/build.yml
++++ b/.github/workflows/build.yml
+@@ -57,6 +57,12 @@ jobs:
+           mv build MCPSP
+           zip -r "MCPSP-$VERSION.zip" MCPSP
+ 
++      - name: Upload EBOOT only
++        uses: actions/upload-artifact@v4
++        with:
++          name: EBOOT
++          path: MCPSP/EBOOT.PBP
++
+       - name: Upload build artifact
+         uses: actions/upload-artifact@v4
+         with:
+@@ -73,7 +79,9 @@ jobs:
+         if: github.event_name == 'push'
+         uses: softprops/action-gh-release@v2
+         with:
+-          files: MCPSP-${{ env.VERSION }}.zip
++          files: |
++            MCPSP-${{ env.VERSION }}.zip
++            MCPSP/EBOOT.PBP
+           target_commitish: ${{ github.sha }}
+           tag_name: ${{ env.VERSION }}
+           prerelease: ${{ !startsWith(github.ref, 'refs/tags/') }}
