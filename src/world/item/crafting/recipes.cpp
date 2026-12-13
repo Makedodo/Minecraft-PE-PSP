@@ -174,6 +174,16 @@ Recipes::Recipes() {
                     "##",
                     "##", { TILE('#', BLOCK_PLANKS) });
 
+    addShapedRecipe(ItemInstance(BLOCK_ANVIL, 1, 0),
+                    "###",
+                    " # ",
+                    "###", { TILE('#', BLOCK_IRON_BLOCK) });
+
+    addShapedRecipe(ItemInstance(ITEM_NAME_TAG, 1, 0),
+                    " S",
+                    "P ",
+                    "I ", { ITEM('S', ITEM_STRING), ITEM('P', ITEM_PAPER), ITEM('I', ITEM_IRON_INGOT) });
+
     addShapedRecipe(ItemInstance(BLOCK_STONECUTTER, 1, 0),
                     "##",
                     "##", { TILE('#', BLOCK_COBBLESTONE) });

@@ -495,6 +495,7 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
             break;
         case BLOCK_STONECUTTER: tileStonecutter(data, f, col, row); break;
         case BLOCK_CRAFTING_TABLE: tileCraftingTable(data, f, col, row); break;
+        case BLOCK_ANVIL: tileAnvil(data, f, col, row); break;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT:
             tileFurnace(data, f, id == BLOCK_FURNACE_LIT, col, row); break;
         case BLOCK_CHEST: tileChest(data, f, col, row); break;
@@ -968,6 +969,12 @@ struct WorkbenchTile : Tile { WorkbenchTile(unsigned char i) : Tile(i) {}
         return true;
     } };
 
+struct AnvilTile : Tile { AnvilTile(unsigned char i) : Tile(i) {}
+    bool use(World*, int, int, int, Player*) {
+        if (g_gameMode) guiOpenAnvil();
+        return true;
+    } };
+
 struct ReactorTile : EntityTile { ReactorTile(unsigned char i) : EntityTile(i) {}
     int getTileEntityType() { return TE_REACTOR; }
     bool use(World*, int x, int y, int z, Player* p) {
@@ -1350,6 +1357,7 @@ static int rawSoundType(unsigned char id) {
             return SOUND_GLASS;
 
         case BLOCK_GOLD_BLOCK: case BLOCK_IRON_BLOCK: case BLOCK_DIAMOND_BLOCK:
+        case BLOCK_ANVIL:
         case BLOCK_LAPIS_BLOCK: case BLOCK_DOOR_IRON:
         case BLOCK_RAIL: case BLOCK_GOLDEN_RAIL:
         case BLOCK_IRON_BARS:
@@ -1465,6 +1473,8 @@ static float rawDestroySpeed(int id) {
             return 2.5f;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT:
             return 3.5f;
+        case BLOCK_ANVIL:
+            return 5.0f;
         case BLOCK_SIGN: case BLOCK_WALL_SIGN: case BLOCK_MELON:
 
         case BLOCK_PUMPKIN: case BLOCK_PUMPKIN_LIT:
@@ -1625,6 +1635,8 @@ static Tile* makeTile(unsigned char id) {
             return new FurnaceTile(id);
         case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER:
             return new WorkbenchTile(id);
+        case BLOCK_ANVIL:
+            return new AnvilTile(id);
         case BLOCK_NETHER_REACTOR:
             return new ReactorTile(id);
         case BLOCK_LAVA: case BLOCK_CALM_LAVA:

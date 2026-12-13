@@ -1,3 +1,5 @@
+#include "client/achievements/achievements.h"
+#include "world/nametag/nametag.h"
 #include "world/level/dimension/dimension.h"
 #include "world/level/storage/level_storage.h"
 #include "platform/power.h"
@@ -479,6 +481,9 @@ bool save(World* w, const char* absDir, long seed, int gameType, const char* lev
     saveChunks(w, !fullSave);
     bool ok = saveLevelDat(w, absDir, seed, gameType, levelName);
     saveEntities(w, dimDir);
+    achBindWorld(absDir);
+    nameTagBind(absDir, false);
+    nameTagSave();
     return ok;
 }
 
@@ -553,6 +558,8 @@ bool load(World* w, const char* absDir, long* outSeed, int* outGameType) {
 
     worldUpdateSkyDarken(w);
     loadEntities(w, dimDir);
+    achBindWorld(absDir);
+    nameTagBind(absDir, true);
     return true;
 }
 

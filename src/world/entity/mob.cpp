@@ -1,4 +1,9 @@
 
+#include "world/nametag/nametag.h"
+#include "world/entity/animal/sheep.h"
+#include "world/entity/entity_types.h"
+#include <cstring>
+#include <string>
 #include "world/level/tile/tile.h"
 #include "world/entity/mob.h"
 #include "world/level/world.h"
@@ -43,6 +48,7 @@ Mob::Mob(Level* level)
     lastHurtByMobId(0), lastHurtByMobTime(0), attackTargetId(0),
     speed(0.7f), ambientSoundTime(0)
 {
+    customName[0] = 0;
     blocksBuilding = true;
     footSize = 0.5f;
     health = getMaxHealth();
@@ -411,6 +417,8 @@ void Mob::swing() {
 
 void Mob::tick() {
     xOld = x; yOld = y; zOld = z;
+    if (customName[0] && nameRainbow(customName) && getEntityTypeId() == EntityTypes::IdSheep && (tickCount % 8) == 0)
+        ((Sheep*)this)->setColor((tickCount / 8) & 15);
     updateAttackAnim();
     Entity::tick();
     aiStep();
@@ -560,6 +568,7 @@ void Mob::addAdditonalSaveData(CompoundTag* tag) {
     tag->putShort("HurtTime", (short)hurtTime);
     tag->putShort("DeathTime", (short)deathTime);
     tag->putShort("AttackTime", (short)attackTime);
+    if (customName[0]) tag->putString("CustomName", customName);
 }
 
 void Mob::readAdditionalSaveData(CompoundTag* tag) {
@@ -567,6 +576,10 @@ void Mob::readAdditionalSaveData(CompoundTag* tag) {
     hurtTime = tag->getShort("HurtTime");
     deathTime = tag->getShort("DeathTime");
     attackTime = tag->getShort("AttackTime");
+    if (tag->contains("CustomName")) {
+        std::string n = tag->getString("CustomName");
+        strncpy(customName, n.c_str(), 24); customName[24] = 0;
+    }
 }
 
 bool Mob::canSpawn() {

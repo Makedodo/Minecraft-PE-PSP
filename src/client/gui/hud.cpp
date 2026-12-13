@@ -21,6 +21,7 @@
 #include "client/renderer/item_anim_icon.h"
 #include "client/renderer/entity/player_model.h"
 #include "gpu/spawn_egg_colors.h"
+#include "world/nametag/nametag.h"
 
 #define CHAT_LINES  10
 #define CHAT_S      1.0f
@@ -183,6 +184,7 @@ static short guiBlockIcon(short id) {
         case BLOCK_PUMPKIN_LIT: return 88;
         case BLOCK_STONECUTTER: return 62;
         case BLOCK_CRAFTING_TABLE: return 61;
+        case BLOCK_ANVIL: return 91;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT: return 64;
         case BLOCK_CHEST: return 63;
         case BLOCK_NETHER_REACTOR: return 55;
@@ -454,6 +456,7 @@ const char* getBlockName(short id, unsigned char data) {
             case ITEM_HOE_GOLD: return "Golden Hoe";
             case ITEM_FLINT_AND_STEEL: return "Flint and Steel";
             case ITEM_SHEARS: return "Shears";
+            case ITEM_NAME_TAG: { const char* n = nameTagGet(data); return n ? n : "Name Tag"; }
             case ITEM_COMPASS: return "Compass";
             case ITEM_CLOCK: return "Clock";
             case ITEM_CAMERA: return "Camera";
@@ -723,6 +726,7 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_HAY_BLOCK: return "Hay Bale";
         case BLOCK_BOOKSHELF: return "Bookshelf";
         case BLOCK_CRAFTING_TABLE: return "Crafting Table";
+        case BLOCK_ANVIL: return "Anvil";
         case BLOCK_STONECUTTER: return "Stonecutter";
         case BLOCK_CHEST: return "Chest";
         case BLOCK_FURNACE: return "Furnace";
@@ -782,6 +786,7 @@ const char* getBlockDescription(short id, unsigned char data) {
             case ITEM_HOE_DIAMOND: case ITEM_HOE_GOLD:
                 return "Used to till dirt and grass blocks to prepare for crops.";
             case ITEM_FLINT_AND_STEEL: return "Used to detonate TNT.";
+            case ITEM_NAME_TAG: return "Use on a mob to name it. Rename it on an anvil first.";
             case ITEM_SHEARS: return "Used to obtain wool from sheep and to harvest placeable Leaf blocks.";
             case ITEM_COMPASS: return "Points to your start point.";
             case ITEM_CLOCK: return "Displays positions of the Sun and Moon.";
@@ -929,6 +934,7 @@ const char* getBlockDescription(short id, unsigned char data) {
 
         case BLOCK_HAY_BLOCK: return "Nine wheat, packed for storage.";
         case BLOCK_BOOKSHELF: return "Used as decoration.";
+        case BLOCK_ANVIL: return "Rename name tags. Hold a name tag and use the anvil.";
         case BLOCK_CRAFTING_TABLE: return "Allows you to craft a more varied selection of items than the normal crafting.";
         case BLOCK_STONECUTTER: return "For crafting stoneblocks.";
         case BLOCK_CHEST: return "Stores blocks and items inside.";

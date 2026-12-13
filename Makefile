@@ -134,6 +134,8 @@ OBJS = \
 	src/world/entity/net_player.o \
 	src/net/net.o \
 	src/client/achievements/achievements.o \
+	src/client/renderer/entity/mob_label.o \
+	src/world/nametag/nametag.o \
 	src/world/entity/minecart.o \
 	src/world/entity/item_entity.o \
 	src/world/entity/entity_factory.o \

@@ -36,6 +36,8 @@
 #include <cstring>
 #include "client/gamemode/click_repeat.h"
 #include "client/achievements/achievements.h"
+#include "world/nametag/nametag.h"
+#include "world/entity/mob.h"
 
 static Mob* nearbyTripodCamera() {
     if (!g_level.player) return 0;
@@ -427,6 +429,30 @@ void GameMode::handleInput(unsigned int pressed, unsigned int held) {
             pressed &= ~PSP_CTRL_LTRIGGER;
         }
 
+        else if (sel && sel->id == ITEM_NAME_TAG) {
+            if ((pressed & PSP_CTRL_LTRIGGER) && !g_useItemDelay) {
+                Entity* e = pickEntityOnViewRay(3.0f, 3.0f, true);
+                if (e && e->isMob() && e != g_level.player) {
+                    g_useItemDelay = USE_ITEM_DELAY_TICKS;
+                    const char* nm = nameTagGet(sel->data);
+                    if (!nm) {
+                        hudChatMessage("This tag is blank. Rename it on an anvil first.");
+                    } else {
+                        Mob* mb = (Mob*)e;
+                        strncpy(mb->customName, nm, 24); mb->customName[24] = 0;
+                        if (!strcmp(nm, "Technoblade")) {
+                            hudChatMessage("Technoblade never dies!");
+                            mb->health = mb->getMaxHealth();
+                        }
+                        if (!isCreative()) g_level.player->inventory->consumeSelected();
+                        achOnNameMob();
+                    }
+                    playerSwing();
+                    pressed &= ~PSP_CTRL_LTRIGGER;
+                }
+            }
+        }
+
         else if (sel && sel->id == ITEM_PAPER) {
             if ((pressed & PSP_CTRL_LTRIGGER) && !g_useItemDelay) {
                 g_useItemDelay = USE_ITEM_DELAY_TICKS;
@@ -549,7 +575,7 @@ void gameModeHandleInput(unsigned int pressed, unsigned int held) {
 static bool isUsableBlockId(unsigned char id) {
     if (isDoor(id) || isTrapdoor(id) || isFenceGate(id) || isSign(id)) return true;
     switch (id) {
-        case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER:
+        case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER: case BLOCK_ANVIL:
         case BLOCK_FURNACE:        case BLOCK_FURNACE_LIT:
         case BLOCK_CHEST:
             return true;

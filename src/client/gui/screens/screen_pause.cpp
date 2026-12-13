@@ -134,7 +134,7 @@ void PauseScreen::renderContent(MenuState& s) {
 
     sceGuDisable(GU_DEPTH_TEST);
 
-    if (haveGui && haveFont) {
+    if (haveGui && haveFont && !g_achOpen) {
 
         const char* title = "Game menu";
         float tw = fontTextWidth(&font, title) * UI_SCALE;
@@ -198,7 +198,7 @@ void PauseScreen::renderContent(MenuState& s) {
         }
     }
 
-    if (g_achOpen) achListDraw(s);
+    if (g_achOpen) { achListDraw(s); sceGuEnable(GU_DEPTH_TEST); return; }
 
     {
         ButtonHint h[3];

@@ -47,6 +47,7 @@ const Material& materialOf(unsigned char id) {
         case BLOCK_WOOD_SLAB: case BLOCK_WOOD_SLAB_DOUBLE:
             return Material::wood;
         case BLOCK_GOLD_BLOCK: case BLOCK_IRON_BLOCK: case BLOCK_DIAMOND_BLOCK: case BLOCK_DOOR_IRON:
+        case BLOCK_ANVIL:
         case BLOCK_COAL_BLOCK:
         case BLOCK_IRON_BARS:
         case BLOCK_NETHER_REACTOR:

@@ -14,3 +14,10 @@ void tileCraftingTable(unsigned char data, int f, int* col, int* row) {
     else if (f == F_LEFT || f == F_BACK) { *col = 12; *row = 3; }
     else                  { *col = 11; *row = 3; }
 }
+
+// Anvil: iron block sides, saw-table top (placeholder art until a dedicated tile exists).
+void tileAnvil(unsigned char data, int f, int* col, int* row) {
+    if (f == F_TOP)       { *col = 5; *row = 11; }
+    else if (f == F_DOWN) { *col = 6; *row = 1; }
+    else                  { *col = 6; *row = 1; }
+}

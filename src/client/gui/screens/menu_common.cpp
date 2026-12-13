@@ -16,6 +16,13 @@
 #include "gpu/gu.h"
 #include "gpu/button_icons.h"
 #include "world/level/tile/entity/sign_tile_entity.h"
+#include "world/nametag/nametag.h"
+#include "world/item/item.h"
+#include "client/achievements/achievements.h"
+#include "platform/audio/sound.h"
+#include "world/inventory/inventory.h"
+#include "world/level/level.h"
+#include "world/entity/local_player.h"
 
 unsigned int g_heldButtons = 0;
 
@@ -397,6 +404,29 @@ bool menuOskUpdate(MenuState& s) {
             return true;
         }
 
+        if (oskTarget == OSK_TARGET_ANVIL) {
+            char nm[NAMETAG_LEN + 1];
+            int n = 0;
+            for (int i = 0; i < NAMETAG_LEN && oskOutText[i]; i++) nm[n++] = (char)oskOutText[i];
+            nm[n] = 0;
+            ItemInstance* sel = g_level.player ? g_level.player->inventory->getSelected() : 0;
+            if (n && sel && !sel->isNull() && sel->id == ITEM_NAME_TAG) {
+                short d = nameTagAdd(nm);
+                if (!d) { hudChatMessage("Too many names in this world."); return true; }
+                if (sel->count > 1) {
+                    sel->count--;
+                    ItemInstance one(ITEM_NAME_TAG, 1, d);
+                    if (!g_level.player->inventory->add(one)) g_level.player->drop(new ItemInstance(one));
+                } else {
+                    sel->data = d;
+                }
+                soundPlay("random.click", 1.0f, 1.0f);
+                hudChatMessage("Name tag renamed.");
+                achOnAnvil();
+            }
+            return true;
+        }
+
         if (oskTarget == OSK_TARGET_CHAT) {
             char line[72];
             int n = 0;
@@ -565,3 +595,14 @@ void guiOpenCrafting(bool stonecutter) {
     craftOpen(Recipe::SIZE_3X3, stonecutter ? CRAFT_STONECUTTER : CRAFT_WORKBENCH);
 }
 void guiChatMessage(const char* msg) { hudChatMessage(msg); }
+
+void guiOpenAnvil() {
+    if (!g_level.player) return;
+    ItemInstance* sel = g_level.player->inventory->getSelected();
+    if (!sel || sel->isNull() || sel->id != ITEM_NAME_TAG) {
+        hudChatMessage("Hold a Name Tag to rename it here.");
+        return;
+    }
+    const char* cur = nameTagGet(sel->data);
+    startOsk(OSK_TARGET_ANVIL, "Name tag:", cur ? cur : "", NAMETAG_LEN - 1);
+}

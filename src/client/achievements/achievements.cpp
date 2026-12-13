@@ -22,7 +22,7 @@
 
 enum {
     A_WOOD, A_COAL, A_TABLE, A_WOODPICK, A_STONEPICK, A_FURNACE, A_IRONINGOT,
-    A_IRONPICK, A_DIAMOND, A_OBSIDIAN, A_NETHER, A_END, A_COUNT
+    A_IRONPICK, A_DIAMOND, A_OBSIDIAN, A_NETHER, A_END, A_NAMEMOB, A_ANVIL, A_COUNT
 };
 
 struct Ach { const char* name; const char* desc; };
@@ -39,6 +39,8 @@ static const Ach kAch[A_COUNT] = {
     { "Hard as Obsidian",      "Mine obsidian" },
     { "We Need to Go Deeper",  "Enter the Nether" },
     { "The End?",              "Enter the End" },
+    { "Name Game",             "Name a mob with a name tag" },
+    { "Blacksmith",            "Rename a name tag on an anvil" },
 };
 
 static bool s_done[A_COUNT];
@@ -51,23 +53,37 @@ bool g_achOpen = false;
 static int  s_scroll = 0;
 static int  s_tickN = 0;
 
-static const char* savePath() { return assetPath("achievements.dat"); }
+static char s_root[360] = "";
+
+static void savePath(char* out, size_t cap) { snprintf(out, cap, "%s/achievements.dat", s_root); }
 
 static void save() {
-    FILE* f = fopen(savePath(), "w");
+    if (!s_root[0]) return;
+    char p[400]; savePath(p, sizeof p);
+    FILE* f = fopen(p, "w");
     if (!f) return;
     for (int i = 0; i < A_COUNT; i++) if (s_done[i]) fprintf(f, "%d\n", i);
     fclose(f);
 }
 
-void achInit() {
-    if (s_loaded) return;
-    s_loaded = true;
-    FILE* f = fopen(savePath(), "r");
-    if (!f) return;
-    int v;
-    while (fscanf(f, "%d", &v) == 1) if (v >= 0 && v < A_COUNT) s_done[v] = true;
-    fclose(f);
+void achInit() { s_loaded = true; }
+
+// Progress belongs to a world: merge what that world's folder holds.
+void achBindWorld(const char* worldDir) {
+    if (!worldDir || !*worldDir || !strcmp(s_root, worldDir)) return;
+    snprintf(s_root, sizeof s_root, "%s", worldDir);
+    char p[400]; savePath(p, sizeof p);
+    if (FILE* f = fopen(p, "r")) {
+        int v;
+        while (fscanf(f, "%d", &v) == 1) if (v >= 0 && v < A_COUNT) s_done[v] = true;
+        fclose(f);
+    }
+    save();
+}
+
+void achReset() {
+    memset(s_done, 0, sizeof s_done);
+    s_root[0] = 0; s_qn = 0; s_toastId = -1; g_achOpen = false; s_scroll = 0;
 }
 
 int achCount() { return A_COUNT; }
@@ -104,6 +120,9 @@ void achOnCraft(int r) {
     else if (r == BLOCK_FURNACE) unlock(A_FURNACE);
     else if (r == ITEM_PICKAXE_IRON) unlock(A_IRONPICK);
 }
+
+void achOnNameMob() { if (enabled()) unlock(A_NAMEMOB); }
+void achOnAnvil()   { if (enabled()) unlock(A_ANVIL); }
 
 static bool hasItem(int id) {
     Inventory* inv = g_level.player->inventory;
@@ -160,25 +179,53 @@ void achListInput(unsigned int pressed) {
     if ((pressed & PSP_CTRL_DOWN) && s_scroll < A_COUNT - 5) s_scroll++;
 }
 
+static void frame(float x, float y, float w, float h, unsigned int fill, unsigned int edge) {
+    drawRect(x, y, w, h, edge);
+    drawRect(x + 1.0f, y + 1.0f, w - 2.0f, h - 2.0f, fill);
+}
+
 void achListDraw(MenuState& s) {
     if (!s.haveFont) return;
-    achInit();
     sceGuDisable(GU_DEPTH_TEST);
-    drawRect(0.0f, 0.0f, 480.0f, 272.0f, 0xD0000000u);
+    drawRect(0.0f, 0.0f, 480.0f, 272.0f, 0xF0101010u);
+
     char title[64];
-    snprintf(title, sizeof title, "Achievements  %d/%d", achUnlockedCount(), A_COUNT);
-    fontDrawTextShadow(&s.font, 20.0f, 14.0f, title, 0xFFFFFFFFu, 2.0f);
-    const float ROW = 40.0f;
+    snprintf(title, sizeof title, "Achievements");
+    float tw = fontTextWidth(&s.font, title) * 1.5f;
+    fontDrawTextShadow(&s.font, (480.0f - tw) * 0.5f, 12.0f, title, 0xFFFFFFFFu, 1.5f);
+
+    // progress bar
+    const float BX = 90.0f, BW = 300.0f, BY = 36.0f;
+    int got = achUnlockedCount();
+    frame(BX, BY, BW, 10.0f, 0xFF202020u, 0xFF606060u);
+    drawRect(BX + 1.0f, BY + 1.0f, (BW - 2.0f) * got / (float)A_COUNT, 8.0f, 0xFF40C040u);
+    char pc[32]; snprintf(pc, sizeof pc, "%d / %d", got, A_COUNT);
+    float pw = fontTextWidth(&s.font, pc);
+    fontDrawTextShadow(&s.font, (480.0f - pw) * 0.5f, BY + 1.0f, pc, 0xFFFFFFFFu, 1.0f);
+
+    const float RX = 40.0f, RW = 400.0f, RH = 34.0f, RY = 56.0f, GAP = 4.0f;
     for (int r = 0; r < 5; r++) {
         int i = s_scroll + r;
         if (i >= A_COUNT) break;
-        float y = 48.0f + r * ROW;
+        float y = RY + r * (RH + GAP);
         bool d = s_done[i];
-        drawRect(20.0f, y, 440.0f, ROW - 4.0f, d ? 0x80206020u : 0x80303030u);
-        fontDrawTextShadow(&s.font, 28.0f, y + 6.0f, kAch[i].name,
-                           d ? 0xFF55FF55u : 0xFFAAAAAAu, 1.5f);
-        fontDrawTextShadow(&s.font, 28.0f, y + 22.0f, kAch[i].desc, 0xFFCCCCCCu, 1.0f);
+        frame(RX, y, RW, RH, d ? 0xFF1E3A1Eu : 0xFF262626u, d ? 0xFF58B858u : 0xFF484848u);
+        // status box
+        frame(RX + 6.0f, y + 7.0f, 20.0f, 20.0f, d ? 0xFF40C040u : 0xFF303030u, d ? 0xFF90F090u : 0xFF585858u);
+        if (d) { drawRect(RX + 11.0f, y + 16.0f, 4.0f, 3.0f, 0xFFFFFFFFu);
+                 drawRect(RX + 14.0f, y + 12.0f, 3.0f, 9.0f, 0xFFFFFFFFu);
+                 drawRect(RX + 17.0f, y + 10.0f, 4.0f, 3.0f, 0xFFFFFFFFu); }
+        fontDrawTextShadow(&s.font, RX + 34.0f, y + 6.0f, kAch[i].name,
+                           d ? 0xFFFFFFFFu : 0xFFB0B0B0u, 1.0f);
+        fontDrawTextShadow(&s.font, RX + 34.0f, y + 19.0f, kAch[i].desc,
+                           d ? 0xFFA8E0A8u : 0xFF808080u, 1.0f);
     }
-    fontDrawTextShadow(&s.font, 20.0f, 256.0f, "Up/Down: scroll   X/O: back", 0xFFAAAAAAu, 1.0f);
+    // scrollbar
+    if (A_COUNT > 5) {
+        const float SX = RX + RW + 6.0f, SH = 5 * (RH + GAP) - GAP;
+        drawRect(SX, RY, 4.0f, SH, 0xFF303030u);
+        float th = SH * 5.0f / A_COUNT;
+        drawRect(SX, RY + (SH - th) * s_scroll / (float)(A_COUNT - 5), 4.0f, th, 0xFFA0A0A0u);
+    }
     sceGuEnable(GU_DEPTH_TEST);
 }

@@ -64,6 +64,7 @@ static const float DEG2RAD = 3.14159265f / 180.0f;
 #include "client/gui/inventory_ui.h"
 #include "net/net.h"
 #include "client/achievements/achievements.h"
+#include "client/renderer/entity/mob_label.h"
 
 Texture g_terrain;
 bool    g_haveTerrain = false;
@@ -1868,6 +1869,7 @@ void gameRender(MenuState& s) {
     }
 
     g_camYawNow = iyaw; g_camPitchNow = ipitch;
+    mobLabelsCapture(ex, ey, ez, ifx, ify, ifz, fov);
     updateDayColors(a);
 
     profBegin(PROF_SKY);
@@ -2049,6 +2051,7 @@ void gameRender(MenuState& s) {
     if (g_worldBuilt && !g_photoPending && !g_hideGui) {
         if (g_invOpen) inventoryDraw(s);
         hotbarDraw(s);
+        mobLabelsDraw(s);
         achDrawToast(s);
     }
 }

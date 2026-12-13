@@ -25,6 +25,10 @@ extern World g_world;
 #include "world/entity/tripod_camera.h"
 #include "world/level/level.h"
 #include <cstring>
+#include <pspgu.h>
+#include <pspgum.h>
+#include "world/entity/mob.h"
+#include "world/nametag/nametag.h"
 
 EntityRenderDispatcher::EntityRenderDispatcher() {
     memset(_renderers, 0, sizeof(_renderers));
@@ -78,8 +82,34 @@ void EntityRenderDispatcher::render(Entity* e, float a) {
     float r = e->yRotO + (e->yRot - e->yRotO) * a;
     EntityRenderer* renderer = getRenderer(e);
     if (renderer) {
+        Mob* flipMob = (e->isMob() && nameUpsideDown(((Mob*)e)->customName)) ? (Mob*)e : 0;
+        float sv[6];
+        if (flipMob) {
+            // Dinnerbone / Grumm: turn the mob upside down about its centre.
+            sv[0] = flipMob->yBodyRot; sv[1] = flipMob->yBodyRotO;
+            sv[2] = flipMob->yHeadRot; sv[3] = flipMob->yHeadRotO;
+            sv[4] = flipMob->yRot;     sv[5] = flipMob->yRotO;
+            flipMob->yBodyRot = 180.0f - sv[0]; flipMob->yBodyRotO = 180.0f - sv[1];
+            flipMob->yHeadRot = 180.0f - sv[2]; flipMob->yHeadRotO = 180.0f - sv[3];
+            flipMob->yRot = 180.0f - sv[4];     flipMob->yRotO = 180.0f - sv[5];
+            r = 180.0f - r;
+            sceGumMatrixMode(GU_MODEL);
+            sceGumPushMatrix();
+            ScePspFVector3 p = { x - g_relBaseX, y + e->bbHeight * 0.5f - g_relBaseY, z - g_relBaseZ };
+            ScePspFVector3 n = { -p.x, -p.y, -p.z };
+            sceGumTranslate(&p);
+            sceGumRotateX(3.14159265f);
+            sceGumTranslate(&n);
+        }
         renderer->render(e, x, y, z, r, a);
         renderer->postRender(e, x, y, z, a);
+        if (flipMob) {
+            sceGumMatrixMode(GU_MODEL);
+            sceGumPopMatrix();
+            flipMob->yBodyRot = sv[0]; flipMob->yBodyRotO = sv[1];
+            flipMob->yHeadRot = sv[2]; flipMob->yHeadRotO = sv[3];
+            flipMob->yRot = sv[4];     flipMob->yRotO = sv[5];
+        }
     }
 }
 

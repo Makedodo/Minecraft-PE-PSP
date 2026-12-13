@@ -3,6 +3,7 @@
 #include "client/player/player.h"
 #include "net/net.h"
 #include "client/achievements/achievements.h"
+#include "world/nametag/nametag.h"
 #include "client/gui/screens/screen.h"
 #include "client/gui/screens/control_scheme.h"
 #include "client/gui/screens/panorama.h"
@@ -96,6 +97,8 @@ void playerRespawn() {
 
 void releaseWorldAndPlayer() {
     Net::shutdown();
+    achReset();
+    nameTagReset();
     extern void skyFreeStars(void);
     extern void cloudFreeMesh(void);
     skyFreeStars();

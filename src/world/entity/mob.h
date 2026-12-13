@@ -57,7 +57,9 @@ public:
 
     virtual bool isMob() { return true; }
 
-    virtual bool removeWhenFarAway() { return true; }
+    char customName[25];
+    bool hasCustomName() const { return customName[0] != 0; }
+    virtual bool removeWhenFarAway() { return customName[0] == 0; }
     virtual bool isPickable() { return true; }
     virtual bool isPushable() { return true; }
     virtual bool playerInteract() { return false; }

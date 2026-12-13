@@ -13,5 +13,6 @@ void tilePillarQuartz(unsigned char data, int f, int* col, int* row);
 void tileNetherReactor(unsigned char data, int f, int* col, int* row);
 void tileStonecutter(unsigned char data, int f, int* col, int* row);
 void tileCraftingTable(unsigned char data, int f, int* col, int* row);
+void tileAnvil(unsigned char data, int f, int* col, int* row);
 
 #endif
