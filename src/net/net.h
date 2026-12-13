@@ -18,6 +18,11 @@ void sendSwing();
 
 const char* statusText();
 
+// System "Network Connection" dialog (like other PSP games), driven by the menu loop.
+bool wantNetconf();
+void netconfStarted();
+void netconfDone();
+
 }
 
 #endif

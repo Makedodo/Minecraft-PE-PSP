@@ -326,7 +326,52 @@ void signEditLine(int line) {
              SignTileEntity::MAX_LINE_LENGTH);
 }
 
+static bool netconfActive = false;
+static pspUtilityNetconfData netconfData;
+
+static void startNetconf() {
+    memset(&netconfData, 0, sizeof(netconfData));
+    netconfData.base.size = sizeof(netconfData);
+    sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_LANGUAGE, &netconfData.base.language);
+    sceUtilityGetSystemParamInt(PSP_SYSTEMPARAM_ID_INT_UNKNOWN, &netconfData.base.buttonSwap);
+    netconfData.base.graphicsThread = 17;
+    netconfData.base.accessThread = 19;
+    netconfData.base.fontThread = 18;
+    netconfData.base.soundThread = 16;
+    netconfData.action = PSP_NETCONF_ACTION_CONNECTAP;
+    sceUtilityNetconfInitStart(&netconfData);
+    netconfActive = true;
+    guSuspendForDialog();
+}
+
 bool menuOskUpdate(MenuState& s) {
+    if (!oskActive && !netconfActive && Net::wantNetconf()) {
+        Net::netconfStarted();
+        startNetconf();
+    }
+    if (netconfActive) {
+        int st = sceUtilityNetconfGetStatus();
+        if (st == PSP_UTILITY_DIALOG_QUIT || st == PSP_UTILITY_DIALOG_FINISHED) {
+            sceUtilityNetconfShutdownStart();
+        } else if (st == PSP_UTILITY_DIALOG_NONE) {
+            netconfActive = false;
+            guResumeFromDialog();
+            Net::netconfDone();
+            return true;
+        }
+        guDialogBegin(0xFF000000u);
+        guOrtho();
+        sceGuDisable(GU_DEPTH_TEST);
+        textureBindLastBoundReset();
+        drawDirtBackground(s);
+        guDialogEnd();
+        if (st == PSP_UTILITY_DIALOG_VISIBLE) {
+            sceUtilityNetconfUpdate(1);
+            guWaitGeIdle();
+        }
+        guDialogPresent();
+        return true;
+    }
     if (!oskActive) return false;
 
     int status = sceUtilityOskGetStatus();

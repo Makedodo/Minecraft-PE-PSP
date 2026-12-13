@@ -27,7 +27,8 @@ extern World g_world;
 
 namespace Net {
 
-enum State { IDLE, REQUESTED, CONNECTING, LOGIN, PLAY, FAILED, CLOSED };
+enum State { IDLE, REQUESTED, DIALOG, CONNECTING, LOGIN, PLAY, FAILED, CLOSED };
+static bool s_dialogStarted = false;
 
 static volatile int s_state = IDLE;
 static char  s_host[96], s_name[20], s_msg[96];
@@ -515,17 +516,17 @@ static int s_initStep = 0, s_initRet = 0;
 static bool netBringUp() {
     if (s_netUp) return true;
     int r;
-    s_initStep = 1; r = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
+    setMsg("Net: load common"); s_initStep = 1; r = sceUtilityLoadNetModule(PSP_NET_MODULE_COMMON);
     if (r < 0) { s_initRet = r; return false; }
-    s_initStep = 2; r = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
+    setMsg("Net: load inet"); s_initStep = 2; r = sceUtilityLoadNetModule(PSP_NET_MODULE_INET);
     if (r < 0) { s_initRet = r; return false; }
-    s_initStep = 3; r = sceNetInit(0x20000, 0x2a, 0, 0x2a, 0);
+    setMsg("Net: sceNetInit"); s_initStep = 3; r = sceNetInit(0x20000, 0x2a, 0, 0x2a, 0);
     if (r < 0) { s_initRet = r; return false; }
-    s_initStep = 4; r = sceNetInetInit();
+    setMsg("Net: InetInit"); s_initStep = 4; r = sceNetInetInit();
     if (r < 0) { s_initRet = r; return false; }
-    s_initStep = 5; r = sceNetApctlInit(0x10000, 48);
+    setMsg("Net: ApctlInit"); s_initStep = 5; r = sceNetApctlInit(0x10000, 48);
     if (r < 0) { s_initRet = r; return false; }
-    s_initStep = 6; r = sceNetResolverInit();
+    setMsg("Net: ResolverInit"); s_initStep = 6; r = sceNetResolverInit();
     if (r < 0) { s_initRet = r; return false; }
     s_netUp = true;
     return true;
@@ -535,20 +536,32 @@ static bool wifiConnect() {
     int st = 0;
     sceNetApctlGetState(&st);
     if (st == PSP_NET_APCTL_STATE_GOT_IP) return true;
-    if (sceNetApctlConnect(1) < 0) return false;
-    for (int i = 0; i < 300; i++) {                  // up to 30 s
+    int r = sceNetApctlConnect(1);
+    if (r < 0) {
+        char m[96];
+        snprintf(m, sizeof(m), "Wi-Fi: connect error %08X (check profile 1)", (unsigned)r);
+        setMsg(m);
+        return false;
+    }
+    int lastSt = -1;
+    for (int i = 0; i < 400; i++) {                  // up to 40 s
         sceNetApctlGetState(&st);
+        if (st != lastSt) {
+            char m[64];
+            snprintf(m, sizeof(m), "Wi-Fi: state %d/4", st);
+            setMsg(m);
+            lastSt = st;
+        }
         if (st == PSP_NET_APCTL_STATE_GOT_IP) return true;
         sceKernelDelayThread(100 * 1000);
         if (s_state != CONNECTING) return false;
     }
+    setMsg("Wi-Fi: timeout (is the WLAN switch on? profile 1 saved?)");
     return false;
 }
 
 static int netThread(SceSize, void*) {
-    setMsg("Starting Wi-Fi...");
-    if (!netBringUp()) { s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
-    if (!wifiConnect()) { setMsg("Wi-Fi connection failed (profile 1)"); s_state = FAILED; sceKernelExitDeleteThread(0); return 0; }
+    setMsg("Wi-Fi: connected");
 
     s_ring = (unsigned char*)malloc(RING);
     s_raw  = (unsigned char*)malloc(PKT_MAX);
@@ -649,27 +662,54 @@ void request(const char* host, int port, const char* name) {
 
 void tick() {
     if (s_state == IDLE) return;
+    {
+        static char last[96];
+        if (strcmp(last, s_msg) != 0) { snprintf(last, sizeof(last), "%s", s_msg); hudChatMessage(last); }
+    }
     if (!s_haveOrigin && g_level.player) {          // hold still until the server places us
         g_level.player->xd = g_level.player->yd = g_level.player->zd = 0.0f;
     }
     if (s_state == REQUESTED) {
         if (g_worldBuilt && g_level.player) {
-            s_state = CONNECTING;
-            int th = sceKernelCreateThread("net", netThread, 0x22, 0x10000, 0, 0);
-            if (th >= 0) sceKernelStartThread(th, 0, 0);
-            else { setMsg("Thread error"); s_state = FAILED; }
+            // Module loading and sceNet*Init run on the main thread, like the SDK samples.
+            if (!netBringUp()) {
+                char m[96];
+                snprintf(m, sizeof(m), "Network init failed: step %d err %08X", s_initStep, (unsigned)s_initRet);
+                setMsg(m); s_state = FAILED; return;
+            }
+            s_dialogStarted = false;
+            s_state = DIALOG;
+            setMsg("Choose a network connection");
         }
         return;
     }
+    if (s_state == DIALOG) return;
     if (s_state == FAILED || s_state == CLOSED) {
-        static int shown = 0;
-        if (!shown) { hudChatMessage(s_msg); shown = 1; }
         return;
     }
     if (s_state == PLAY || s_state == LOGIN) pump();
     if (s_state == PLAY) {
         sendPosLook(false);
     }
+}
+
+bool wantNetconf() { return s_state == DIALOG && !s_dialogStarted; }
+void netconfStarted() { s_dialogStarted = true; }
+
+void netconfDone() {
+    if (s_state != DIALOG) return;
+    int st = 0;
+    sceNetApctlGetState(&st);
+    if (st != PSP_NET_APCTL_STATE_GOT_IP) {
+        setMsg("Wi-Fi: not connected (choose a connection in the dialog)");
+        s_state = FAILED;
+        return;
+    }
+    s_state = CONNECTING;
+    setMsg("Wi-Fi: connected");
+    int th = sceKernelCreateThread("net", netThread, 0x22, 0x10000, PSP_THREAD_ATTR_USER, 0);
+    if (th >= 0) sceKernelStartThread(th, 0, 0);
+    else { setMsg("Thread error"); s_state = FAILED; }
 }
 
 void shutdown() {
