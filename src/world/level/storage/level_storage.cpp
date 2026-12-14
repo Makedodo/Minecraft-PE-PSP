@@ -188,7 +188,8 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
-            if (it->ench) slot->putByte("Ench", (char)it->ench);
+            if (it->ench) slot->putInt("Ench32", (int)it->ench);
+            if (it->repairCost) slot->putByte("RepCost", (char)it->repairCost);
             inv->add(slot);
         }
     } else {
@@ -211,7 +212,8 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it->id);
             slot->putByte("Count", (char)it->count);
             slot->putShort("Damage", it->data);
-            if (it->ench) slot->putByte("Ench", (char)it->ench);
+            if (it->ench) slot->putInt("Ench32", (int)it->ench);
+            if (it->repairCost) slot->putByte("RepCost", (char)it->repairCost);
             inv->add(slot);
         }
     }
@@ -225,6 +227,8 @@ static CompoundTag* buildPlayerTag(World* w) {
             slot->putShort("id", it.id);
             slot->putByte("Count", (char)it.count);
             slot->putShort("Damage", it.data);
+            if (it.ench) slot->putInt("Ench32", (int)it.ench);
+            if (it.repairCost) slot->putByte("RepCost", (char)it.repairCost);
             ar->add(slot);
         }
         p->put("Armor", ar);
@@ -260,7 +264,7 @@ static bool saveLevelDat(World* w, const char* absDir, long seed, int gameType, 
     return writeDatFile(absDir, "level.dat", head, 8, mw);
 }
 
-struct SavedSlot { short id; short damage; short count; bool used; unsigned char ench; };
+struct SavedSlot { short id; short damage; short count; bool used; unsigned int ench; unsigned char rep; };
 static SavedSlot g_loadedHotbar[Inventory::HOTBAR];
 static SavedSlot g_loadedStorage[Inventory::SURVIVAL_SLOTS];
 static int       g_loadedLinks[Inventory::HOTBAR];
@@ -340,7 +344,8 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                     g_loadedStorage[si].damage = slot->getShort("Damage");
                     g_loadedStorage[si].count  = cnt;
                     g_loadedStorage[si].used   = true;
-                    g_loadedStorage[si].ench   = slot->contains("Ench") ? (unsigned char)slot->getByte("Ench") : 0;
+                    g_loadedStorage[si].rep    = slot->contains("RepCost") ? (unsigned char)slot->getByte("RepCost") : 0;
+                    g_loadedStorage[si].ench   = slot->contains("Ench32") ? (unsigned int)slot->getInt("Ench32") : 0;
                 } else {
                     if (si < 0 || si >= Inventory::HOTBAR) continue;
                     g_loadedHotbar[si].id     = slot->getShort("id");
@@ -348,7 +353,8 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
 
                     g_loadedHotbar[si].count  = (unsigned char)slot->getByte("Count");
                     g_loadedHotbar[si].used   = true;
-                    g_loadedHotbar[si].ench   = slot->contains("Ench") ? (unsigned char)slot->getByte("Ench") : 0;
+                    g_loadedHotbar[si].rep    = slot->contains("RepCost") ? (unsigned char)slot->getByte("RepCost") : 0;
+                    g_loadedHotbar[si].ench   = slot->contains("Ench32") ? (unsigned int)slot->getInt("Ench32") : 0;
                 }
             }
 
@@ -363,6 +369,8 @@ static void loadLevelDat(World* w, const char* absDir, long* outSeed, int* outGa
                         slot->getShort("id"),
                         (short)(unsigned char)slot->getByte("Count"),
                         slot->getShort("Damage"));
+                    if (slot->contains("Ench32")) g_level.player->armor[i].ench = (unsigned int)slot->getInt("Ench32");
+                    if (slot->contains("RepCost")) g_level.player->armor[i].repairCost = (unsigned char)slot->getByte("RepCost");
                 }
             }
         }
@@ -517,7 +525,7 @@ void applyLoadedHotbar() {
             ItemInstance stack(g_loadedStorage[s].id,
                                g_loadedStorage[s].count,
                                g_loadedStorage[s].damage);
-            stack.ench = g_loadedStorage[s].ench;
+            stack.ench = g_loadedStorage[s].ench; stack.repairCost = g_loadedStorage[s].rep;
             g_level.player->inventory->setItem(
                 s + g_level.player->inventory->firstGridSlot(), &stack);
         }
@@ -533,7 +541,7 @@ void applyLoadedHotbar() {
         int n = g_loadedHotbar[i].count;
         if (n <= 0) n = 1;
         ItemInstance stack(g_loadedHotbar[i].id, (short)n, g_loadedHotbar[i].damage);
-        stack.ench = g_loadedHotbar[i].ench;
+        stack.ench = g_loadedHotbar[i].ench; stack.repairCost = g_loadedHotbar[i].rep;
         g_level.player->inventory->setItem(slot, &stack);
         g_level.player->inventory->linkSlot(i, slot);
     }

@@ -242,8 +242,29 @@ static void breakTargetedBlock(const BlockHit& hit) {
         if (couldDestroy)
             normalDrops = Tile::tiles[brokenId]->playerDestroy(
                               &g_world, hit.x, hit.y, hit.z, brokenData, sel);
-        if (couldDestroy && normalDrops)
+        int silk = (couldDestroy && !g_gameMode->isCreative()) ? enchLevelOf(sel, E_SILK_TOUCH) : 0;
+        int fort = (couldDestroy && !g_gameMode->isCreative()) ? enchLevelOf(sel, E_FORTUNE) : 0;
+        bool silkable = false;
+        switch (brokenId) {
+            case BLOCK_STONE: case BLOCK_GRASS: case BLOCK_GLASS: case BLOCK_GLASS_PANE: case BLOCK_ICE:
+            case BLOCK_GLOWSTONE: case BLOCK_ORE_COAL: case BLOCK_ORE_DIAMOND: case BLOCK_ORE_LAPIS:
+            case BLOCK_ORE_REDSTONE: case BLOCK_BOOKSHELF: case BLOCK_CLAY: case BLOCK_SNOW_BLOCK:
+            case BLOCK_LEAVES: case BLOCK_MELON: silkable = true; break;
+            default: break;
+        }
+        if (silk && silkable && normalDrops) {
+            short sd = (brokenId == BLOCK_LEAVES) ? (short)(brokenData & 3) : (brokenId == BLOCK_ORE_REDSTONE_LIT ? 0 : 0);
+            Tile::popResource(hit.x, hit.y, hit.z, ItemInstance(brokenId == BLOCK_ORE_REDSTONE_LIT ? BLOCK_ORE_REDSTONE : brokenId, 1, sd));
+        } else if (couldDestroy && normalDrops) {
             worldSpawnResources(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
+            if (fort > 0 && (brokenId == BLOCK_ORE_COAL || brokenId == BLOCK_ORE_DIAMOND ||
+                             brokenId == BLOCK_ORE_LAPIS || brokenId == BLOCK_ORE_REDSTONE ||
+                             brokenId == BLOCK_MELON || brokenId == BLOCK_GLOWSTONE)) {
+                int extra = rand() % (fort + 2) - 1;
+                for (int i = 0; i < extra; i++)
+                    worldSpawnResources(&g_world, hit.x, hit.y, hit.z, brokenId, brokenData);
+            }
+        }
 
         if (couldDestroy) { achOnBreak(brokenId); xpOnBreak(brokenId); }
         if (couldDestroy && brokenId == BLOCK_TOPSNOW && !g_gameMode->isCreative())
@@ -288,7 +309,7 @@ static bool continueMining(const BlockHit& hit) {
     Item* it = (sel && sel->id > 0 && sel->id < 4096) ? Item::items[sel->id] : nullptr;
     bool canDestroy = !tileNeedsTool(id, data) || (it && it->canDestroySpecial(id));
     float speed = canDestroy ? (it ? it->getDestroySpeed(id) : 1.0f) : 1.0f;
-    if (canDestroy && sel) speed *= 1.0f + 0.4f * enchLevelOf(sel, ENCH_EFFICIENCY);
+    if (canDestroy && sel) { int ef = enchLevelOf(sel, E_EFFICIENCY); if (ef > 0) speed += ef * ef + 1; }
 
     float perTick = (speed / dt) / (canDestroy ? 30.0f : 100.0f);
 
@@ -578,7 +599,7 @@ void gameModeHandleInput(unsigned int pressed, unsigned int held) {
 static bool isUsableBlockId(unsigned char id) {
     if (isDoor(id) || isTrapdoor(id) || isFenceGate(id) || isSign(id)) return true;
     switch (id) {
-        case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER: case BLOCK_ANVIL:
+        case BLOCK_CRAFTING_TABLE: case BLOCK_STONECUTTER: case BLOCK_ANVIL: case BLOCK_ENCHANT_TABLE:
         case BLOCK_FURNACE:        case BLOCK_FURNACE_LIT:
         case BLOCK_CHEST:
             return true;

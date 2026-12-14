@@ -126,6 +126,8 @@ public:
     virtual bool hurt(Entity* source, int damage);
     virtual void actuallyHurt(int damage);
     virtual int  getArmorValue() { return 0; }
+    virtual int  getEnchantProtection() { return 0; }   // sum of Protection levels
+    virtual int  getFeatherFalling() { return 0; }
     virtual void hurtArmor(int ) {}
     int getDamageAfterArmorAbsorb(int damage);
     virtual void knockback(Entity* source, int damage, float xdir, float zdir);

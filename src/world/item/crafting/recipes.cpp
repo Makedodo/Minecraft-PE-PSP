@@ -179,6 +179,11 @@ Recipes::Recipes() {
                     " # ",
                     "###", { TILE('#', BLOCK_IRON_BLOCK) });
 
+    addShapedRecipe(ItemInstance(BLOCK_ENCHANT_TABLE, 1, 0),
+                    " B ",
+                    "DOD",
+                    "OOO", { ITEM('B', ITEM_BOOK), ITEM('D', ITEM_DIAMOND), TILE('O', BLOCK_OBSIDIAN) });
+
     addShapedRecipe(ItemInstance(ITEM_NAME_TAG, 1, 0),
                     " S",
                     "P ",

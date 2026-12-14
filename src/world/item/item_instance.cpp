@@ -24,7 +24,7 @@ int ItemInstance::getMaxStackSize() const {
 void ItemInstance::hurt(int amount) {
     Item* it = getItem();
     if (!it || it->maxDamage <= 0) return;
-    int lvl = enchLevelOf(this, ENCH_UNBREAKING);
+    int lvl = enchLevelOf(this, E_UNBREAKING);
     if (lvl > 0) {                       // Unbreaking: chance to skip each point
         int kept = 0;
         for (int i = 0; i < amount; i++) if (rand() % (lvl + 1) == 0) kept++;
@@ -38,7 +38,7 @@ void ItemInstance::hurt(int amount) {
 ItemInstance ItemInstance::remove(int n) {
     if (n > count) n = count;
     ItemInstance out(id, (short)n, data);
-    out.ench = ench;
+    out.ench = ench; out.repairCost = repairCost;
     count -= n;
     if (count <= 0) setNull();
     return out;

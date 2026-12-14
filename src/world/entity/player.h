@@ -27,6 +27,8 @@ public:
     ItemInstance* getArmor(int slot);
     void setArmor(int slot, const ItemInstance* item);
     virtual int getArmorValue();
+    virtual int getEnchantProtection();
+    virtual int getFeatherFalling();
     void hurtArmor(int dmg);
 
     float bob, oBob, tilt, oTilt;

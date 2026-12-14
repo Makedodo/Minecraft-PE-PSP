@@ -21,3 +21,9 @@ void tileAnvil(unsigned char data, int f, int* col, int* row) {
     else if (f == F_DOWN) { *col = 6; *row = 1; }
     else                  { *col = 6; *row = 1; }
 }
+
+// Enchanting table: obsidian body, red carpet-like top.
+void tileEnchantTable(unsigned char data, int f, int* col, int* row) {
+    if (f == F_TOP) { tileWool(14, F_TOP, col, row); return; }
+    *col = 5; *row = 2;
+}

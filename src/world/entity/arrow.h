@@ -26,6 +26,7 @@ public:
     int  life;
     int  shakeTime;
     bool critArrow;
+    int  powerBonus;
 
     bool playerArrow;
     int  xTile, yTile, zTile;

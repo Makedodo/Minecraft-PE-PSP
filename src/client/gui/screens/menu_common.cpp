@@ -412,22 +412,7 @@ bool menuOskUpdate(MenuState& s) {
             int n = 0;
             for (int i = 0; i < NAMETAG_LEN && oskOutText[i]; i++) nm[n++] = (char)oskOutText[i];
             nm[n] = 0;
-            ItemInstance* sel = g_level.player ? g_level.player->inventory->getSelected() : 0;
-            if (n && sel && !sel->isNull() && sel->id == ITEM_NAME_TAG) {
-                short d = nameTagAdd(nm);
-                if (!d) { hudChatMessage("Too many names in this world."); return true; }
-                if (sel->count > 1) {
-                    sel->count--;
-                    ItemInstance one(ITEM_NAME_TAG, 1, d);
-                    if (!g_level.player->inventory->add(one)) g_level.player->drop(new ItemInstance(one));
-                } else {
-                    sel->data = d;
-                }
-                if (!(g_gameMode && g_gameMode->isCreative())) xpSpendLevels(1);
-                soundPlay("random.click", 1.0f, 1.0f);
-                hudChatMessage("Name tag renamed.");
-                achOnAnvil();
-            }
+            anvilSetName(nm);
             return true;
         }
 
@@ -600,6 +585,5 @@ void guiOpenCrafting(bool stonecutter) {
 }
 void guiChatMessage(const char* msg) { hudChatMessage(msg); }
 
-void guiOpenAnvil() {
-    if (g_level.player) anvilOpen();
-}
+void guiOpenAnvil(int x, int y, int z) { if (g_level.player) anvilOpen(x, y, z); }
+void guiOpenEnchantTable(int x, int y, int z) { if (g_level.player) enchantTableOpen(x, y, z); }

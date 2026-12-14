@@ -849,3 +849,8 @@ int emitAnvil(const World* w, int gx, int y, int gz, unsigned char id, unsigned 
     }
     return n;
 }
+
+int emitEnchantTable(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n) {
+    int mask = (1 << F_LEFT) | (1 << F_RIGHT) | (1 << F_BACK) | (1 << F_FORWARD) | (1 << F_TOP) | (1 << F_DOWN);
+    return emitPartialBox(w, gx, y, gz, id, data, 0.0f, 0.0f, 0.0f, 1.0f, 0.75f, 1.0f, mask, 0, out, n, true);
+}

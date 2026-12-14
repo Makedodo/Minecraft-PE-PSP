@@ -496,6 +496,7 @@ void Tile::getTexture(unsigned char data, int f, int* col, int* row, unsigned in
         case BLOCK_STONECUTTER: tileStonecutter(data, f, col, row); break;
         case BLOCK_CRAFTING_TABLE: tileCraftingTable(data, f, col, row); break;
         case BLOCK_ANVIL: tileAnvil(data, f, col, row); break;
+        case BLOCK_ENCHANT_TABLE: tileEnchantTable(data, f, col, row); break;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT:
             tileFurnace(data, f, id == BLOCK_FURNACE_LIT, col, row); break;
         case BLOCK_CHEST: tileChest(data, f, col, row); break;
@@ -970,8 +971,14 @@ struct WorkbenchTile : Tile { WorkbenchTile(unsigned char i) : Tile(i) {}
     } };
 
 struct AnvilTile : Tile { AnvilTile(unsigned char i) : Tile(i) { shape = SHAPE_CAKE; }
-    bool use(World*, int, int, int, Player*) {
-        if (g_gameMode) guiOpenAnvil();
+    bool use(World*, int x, int y, int z, Player*) {
+        if (g_gameMode) guiOpenAnvil(x, y, z);
+        return true;
+    } };
+
+struct EnchantTableTile : Tile { EnchantTableTile(unsigned char i) : Tile(i) { shape = SHAPE_CAKE; }
+    bool use(World*, int x, int y, int z, Player*) {
+        if (g_gameMode) guiOpenEnchantTable(x, y, z);
         return true;
     } };
 
@@ -1277,7 +1284,7 @@ static bool rawCube(unsigned char id) {
     if (id == BLOCK_FIRE) return false;
     if (isSign(id)) return false;
     if (id == BLOCK_CHEST) return false;
-    if (id == BLOCK_CAKE || id == BLOCK_ANVIL) return false;
+    if (id == BLOCK_CAKE || id == BLOCK_ANVIL || id == BLOCK_ENCHANT_TABLE) return false;
     if (isRail(id)) return false;
     if (isCarpet(id)) return false;
     return true;
@@ -1288,7 +1295,7 @@ static bool rawOpaque(unsigned char id) {
            !isCrossShaped(id) && id != BLOCK_CACTUS && id != BLOCK_TOPSNOW && id != BLOCK_REEDS &&
            !isSlab(id) && !isStairs(id) && id != BLOCK_FENCE && id != BLOCK_LADDER && id != BLOCK_TORCH &&
            !isDoor(id) && !isTrapdoor(id) && !isFenceGate(id) && !isBed(id) && id != BLOCK_FARMLAND &&
-           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE && id != BLOCK_ANVIL &&
+           id != BLOCK_CHEST && !isSign(id) && id != BLOCK_FIRE && id != BLOCK_CAKE && id != BLOCK_ANVIL && id != BLOCK_ENCHANT_TABLE &&
            !isRail(id) && !isCarpet(id) &&
            !isWall(id);
 }
@@ -1309,7 +1316,7 @@ static int rawLightOpacity(unsigned char id) {
         isFence(id) || isWall(id) || isStairs(id) || isSlab(id) || isDoor(id) ||
         isTrapdoor(id) || isFenceGate(id) || id == BLOCK_LADDER || id == BLOCK_TORCH || isBed(id) ||
         id == BLOCK_FARMLAND || isSign(id) || id == BLOCK_FIRE ||
-        id == BLOCK_CHEST || id == BLOCK_CAKE || id == BLOCK_ANVIL || isRail(id) ||
+        id == BLOCK_CHEST || id == BLOCK_CAKE || id == BLOCK_ANVIL || id == BLOCK_ENCHANT_TABLE || isRail(id) ||
         isCarpet(id)) return 0;
     return 15;
 }
@@ -1473,7 +1480,7 @@ static float rawDestroySpeed(int id) {
             return 2.5f;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT:
             return 3.5f;
-        case BLOCK_ANVIL:
+        case BLOCK_ANVIL: case BLOCK_ENCHANT_TABLE:
             return 5.0f;
         case BLOCK_SIGN: case BLOCK_WALL_SIGN: case BLOCK_MELON:
 
@@ -1637,6 +1644,8 @@ static Tile* makeTile(unsigned char id) {
             return new WorkbenchTile(id);
         case BLOCK_ANVIL:
             return new AnvilTile(id);
+        case BLOCK_ENCHANT_TABLE:
+            return new EnchantTableTile(id);
         case BLOCK_NETHER_REACTOR:
             return new ReactorTile(id);
         case BLOCK_LAVA: case BLOCK_CALM_LAVA:

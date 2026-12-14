@@ -208,7 +208,7 @@ void Item::initItems() {
             { ITEM_MINECART, 2 }, { BLOCK_RAIL, 2 }, { BLOCK_GOLDEN_RAIL, 2 },
             { BLOCK_TNT, 2 }, { BLOCK_TORCH, 2 },
 
-            { ITEM_CAMERA, 2 },
+            { ITEM_CAMERA, 2 }, { ITEM_NAME_TAG, 2 },
 
             { ITEM_APPLE, 4 }, { ITEM_BOWL, 4 }, { ITEM_MUSHROOM_STEW, 4 },
             { ITEM_WHEAT, 4 }, { ITEM_BREAD, 4 }, { ITEM_SUGAR, 4 }, { ITEM_REEDS, 4 },
@@ -244,6 +244,7 @@ void Item::initItems() {
             { BLOCK_STAIRS_QUARTZ, 1 }, { BLOCK_STAIRS_SANDSTONE, 1 },
             { BLOCK_CHEST, 1 }, { BLOCK_FURNACE, 1 }, { BLOCK_CRAFTING_TABLE, 1 },
             { BLOCK_STONECUTTER, 1 }, { BLOCK_NETHER_BRICK, 1 }, { BLOCK_QUARTZ_BLOCK, 1 },
+            { BLOCK_ANVIL, 1 }, { BLOCK_ENCHANT_TABLE, 1 },
             { BLOCK_NETHER_REACTOR, 1 },
 
             { ITEM_DIAMOND, 8 }, { ITEM_IRON_INGOT, 8 }, { ITEM_GOLD_INGOT, 8 },
@@ -282,6 +283,7 @@ void Item::initItems() {
             { BLOCK_TORCH, 3 }, { BLOCK_FIRE, 1 }, { BLOCK_STAIRS_PLANKS, 1 }, { BLOCK_CHEST, 2 },
             { BLOCK_STAIRS_SPRUCE, 1 }, { BLOCK_STAIRS_BIRCH, 1 }, { BLOCK_STAIRS_JUNGLE, 1 },
             { BLOCK_ORE_DIAMOND, 1 }, { BLOCK_DIAMOND_BLOCK, 2 }, { BLOCK_CRAFTING_TABLE, 2 },
+            { BLOCK_ANVIL, 2 }, { BLOCK_ENCHANT_TABLE, 2 }, { ITEM_NAME_TAG, 2 },
             { BLOCK_WHEAT, 4 }, { BLOCK_FARMLAND, 1 }, { BLOCK_FURNACE, 2 }, { BLOCK_FURNACE_LIT, 2 },
 
             { BLOCK_CARROTS, 4 }, { BLOCK_POTATOES, 4 }, { BLOCK_BEETROOT, 4 },

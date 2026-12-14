@@ -14,5 +14,6 @@ void tileNetherReactor(unsigned char data, int f, int* col, int* row);
 void tileStonecutter(unsigned char data, int f, int* col, int* row);
 void tileCraftingTable(unsigned char data, int f, int* col, int* row);
 void tileAnvil(unsigned char data, int f, int* col, int* row);
+void tileEnchantTable(unsigned char data, int f, int* col, int* row);
 
 #endif

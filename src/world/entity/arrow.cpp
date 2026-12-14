@@ -35,11 +35,12 @@ int Arrow::damageForSpeed() {
     int dmg = (int)ceilf(pow * ARROW_BASE_DAMAGE);
 
     if (critArrow) dmg += sharedRandom.nextInt(dmg / 2 + 2);
+    dmg += powerBonus;
     return dmg;
 }
 
 Arrow::Arrow(Level* level)
-    : super(level), ownerId(0), inGround(false), life(0), shakeTime(0), critArrow(false),
+    : super(level), ownerId(0), inGround(false), life(0), shakeTime(0), critArrow(false), powerBonus(0),
       playerArrow(false), xTile(-1), yTile(-1), zTile(-1), lastTile(0), lastData(0), flightTime(0) {
     setSize(0.25f, 0.25f);
     entityRendererId = ER_ARROW_RENDERER;
@@ -48,7 +49,7 @@ Arrow::Arrow(Level* level)
 Arrow::Arrow(Level* level, float px, float py, float pz,
              float yaw, float pitch, float speed, bool crit, bool fromPlayer,
              float uncertainty)
-    : super(level), ownerId(0), inGround(false), life(0), shakeTime(0), critArrow(crit),
+    : super(level), ownerId(0), inGround(false), life(0), shakeTime(0), critArrow(crit), powerBonus(0),
       playerArrow(fromPlayer), xTile(-1), yTile(-1), zTile(-1), lastTile(0), lastData(0), flightTime(0) {
     setSize(0.25f, 0.25f);
     entityRendererId = ER_ARROW_RENDERER;

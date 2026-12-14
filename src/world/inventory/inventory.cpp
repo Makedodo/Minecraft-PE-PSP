@@ -84,7 +84,7 @@ bool Inventory::hurtSelected(int amount) {
 int Inventory::getAttackDamage(Entity* target) {
     ItemInstance* sel = getSelected();
     if (sel && !sel->isNull() && sel->getItem())
-        return sel->getItem()->getAttackDamage(target) + 1 * enchLevelOf(sel, ENCH_SHARPNESS);
+        return sel->getItem()->getAttackDamage(target);
     return 1;
 }
 

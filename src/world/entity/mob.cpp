@@ -528,6 +528,9 @@ int Mob::getDamageAfterArmorAbsorb(int damage) {
     hurtArmor(damage);
     damage = v / 25;
     dmgSpill = v % 25;
+    int epf = getEnchantProtection();
+    if (epf > 20) epf = 20;
+    if (epf > 0 && damage > 0) damage = (damage * (100 - epf * 4) + 50) / 100;
     return damage;
 }
 

@@ -201,6 +201,9 @@ int tileShapeBoxes(const World* w, int x, int y, int z, unsigned char id,
         else if (face == 4) SET(out[0], x + 1.0f - d0, y + h0, z + 0.0f, x + 1.0f, y + h1, z + 1.0f);
         else                SET(out[0], x + 0.0f, y + h0, z + 0.0f, x + d0, y + h1, z + 1.0f);
         return 1;
+    } else if (id == BLOCK_ENCHANT_TABLE) {
+        SET(out[0], x, y, z, x + 1.0f, y + 0.75f, z + 1.0f);
+        return 1;
     } else if (id == BLOCK_ANVIL) {
         anvilBoxes(data, x, y, z, out);
         return 3;

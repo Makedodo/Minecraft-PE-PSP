@@ -186,6 +186,7 @@ static short guiBlockIcon(short id) {
         case BLOCK_STONECUTTER: return 62;
         case BLOCK_CRAFTING_TABLE: return 61;
         case BLOCK_ANVIL: return 91;
+        case BLOCK_ENCHANT_TABLE: return 92;
         case BLOCK_FURNACE: case BLOCK_FURNACE_LIT: return 64;
         case BLOCK_CHEST: return 63;
         case BLOCK_NETHER_REACTOR: return 55;
@@ -729,6 +730,7 @@ const char* getBlockName(short id, unsigned char data) {
         case BLOCK_BOOKSHELF: return "Bookshelf";
         case BLOCK_CRAFTING_TABLE: return "Crafting Table";
         case BLOCK_ANVIL: return "Anvil";
+        case BLOCK_ENCHANT_TABLE: return "Enchanting Table";
         case BLOCK_STONECUTTER: return "Stonecutter";
         case BLOCK_CHEST: return "Chest";
         case BLOCK_FURNACE: return "Furnace";
@@ -788,7 +790,7 @@ const char* getBlockDescription(short id, unsigned char data) {
             case ITEM_HOE_DIAMOND: case ITEM_HOE_GOLD:
                 return "Used to till dirt and grass blocks to prepare for crops.";
             case ITEM_FLINT_AND_STEEL: return "Used to detonate TNT.";
-            case ITEM_ENCHANTED_BOOK: { static char eb[48]; enchText((unsigned char)data, eb, sizeof eb); return eb; }
+            case ITEM_ENCHANTED_BOOK: return "Use an anvil to apply it to an item.";
             case ITEM_NAME_TAG: return "Use on a mob to name it. Rename it on an anvil first.";
             case ITEM_SHEARS: return "Used to obtain wool from sheep and to harvest placeable Leaf blocks.";
             case ITEM_COMPASS: return "Points to your start point.";
@@ -937,7 +939,8 @@ const char* getBlockDescription(short id, unsigned char data) {
 
         case BLOCK_HAY_BLOCK: return "Nine wheat, packed for storage.";
         case BLOCK_BOOKSHELF: return "Used as decoration.";
-        case BLOCK_ANVIL: return "Rename name tags. Hold a name tag and use the anvil.";
+        case BLOCK_ANVIL: return "Repair, combine and rename items. Costs experience levels.";
+        case BLOCK_ENCHANT_TABLE: return "Spend lapis lazuli and levels to enchant items. Bookshelves nearby give better enchantments.";
         case BLOCK_CRAFTING_TABLE: return "Allows you to craft a more varied selection of items than the normal crafting.";
         case BLOCK_STONECUTTER: return "For crafting stoneblocks.";
         case BLOCK_CHEST: return "Stores blocks and items inside.";

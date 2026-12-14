@@ -91,6 +91,7 @@ enum { BLOCK_AIR = 0,
 
        BLOCK_CARROTS = 141, BLOCK_POTATOES = 142,
        BLOCK_ANVIL = 145,
+       BLOCK_ENCHANT_TABLE = 116,
        BLOCK_QUARTZ_BLOCK = 155,
        BLOCK_STAIRS_QUARTZ = 156,
 
@@ -348,6 +349,7 @@ int emitPartialBox(const World* w, int gx, int y, int gz, unsigned char id, unsi
                    bool fullTileUV = false, int edgeFaceMask = 0);
 int emitSlab(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitCarpet(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
+int emitEnchantTable(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitAnvil(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 int emitStairs(const World* w, int gx, int y, int gz, unsigned char id, unsigned char data, ChunkVertex* out, int n);
 

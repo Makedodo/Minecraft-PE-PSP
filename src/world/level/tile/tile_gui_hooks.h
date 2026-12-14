@@ -10,7 +10,8 @@ void guiOpenFurnace(FurnaceTileEntity* te);
 void guiOpenChest(ChestTileEntity* te);
 void guiOpenCrafting(bool stonecutter);
 void guiChatMessage(const char* msg);
-void guiOpenAnvil();
+void guiOpenAnvil(int x, int y, int z);
+void guiOpenEnchantTable(int x, int y, int z);
 
 bool chestGuiSuppressed();
 

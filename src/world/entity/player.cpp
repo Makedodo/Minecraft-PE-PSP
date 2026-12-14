@@ -1,3 +1,5 @@
+#include "world/enchant/enchant.h"
+#include "world/entity/entity_types.h"
 #include "world/entity/player.h"
 #include "world/inventory/inventory.h"
 #include "world/entity/entity_types.h"
@@ -54,6 +56,8 @@ void Player::travel(float xs, float yf) {
 
 void Player::causeFallDamage(float dist) {
     int dmg = (int)ceilf(dist - 3.0f);
+    int ff = getFeatherFalling() * 12; if (ff > 80) ff = 80;
+    if (ff > 0) dmg = (dmg * (100 - ff) + 50) / 100;
     if (dmg <= 0) return;
     level->playSound(this, dmg > 4 ? "damage.fallbig" : "damage.fallsmall", 0.75f, 1.0f);
     int xt = Mth::floor(x), yt = Mth::floor(y - 0.2f - heightOffset), zt = Mth::floor(z);
@@ -194,8 +198,26 @@ ItemInstance* Player::getArmor(int slot) {
 void Player::attack(Entity* target) {
     int dmg = inventory->getAttackDamage(target);
     if (dmg <= 0) return;
-    target->hurt(this, dmg);
     ItemInstance* sel = inventory->getSelected();
+    int kb = 0, fire = 0;
+    if (sel && !sel->isNull()) {
+        int tid = target->getEntityTypeId();
+        int sharp = enchGet(sel->ench, E_SHARPNESS);
+        if (sharp) dmg += (int)(1.0f + (sharp - 1) * 0.5f + 0.5f);
+        int smite = enchGet(sel->ench, E_SMITE);
+        if (smite && (tid == EntityTypes::IdZombie || tid == EntityTypes::IdSkeleton || tid == EntityTypes::IdPigZombie))
+            dmg += (int)(smite * 2.5f + 0.5f);
+        int bane = enchGet(sel->ench, E_BANE);
+        if (bane && tid == EntityTypes::IdSpider) dmg += (int)(bane * 2.5f + 0.5f);
+        kb = enchGet(sel->ench, E_KNOCKBACK);
+        fire = enchGet(sel->ench, E_FIRE_ASPECT);
+    }
+    target->hurt(this, dmg);
+    if (kb > 0) {
+        float s = sinf(yRot * 3.14159265f / 180.0f), c = cosf(yRot * 3.14159265f / 180.0f);
+        target->xd += -s * kb * 0.5f; target->zd += c * kb * 0.5f; target->yd += 0.1f;
+    }
+    if (fire > 0) target->setOnFire(fire * 4);
 
     if (sel && !sel->isNull() && sel->getItem() && target->isMob() &&
         !(g_gameMode && g_gameMode->isCreative()))
@@ -281,6 +303,20 @@ int Player::getArmorValue() {
         if (isArmorItem(armor[i]))
             val += ((ArmorItem*)armor[i].getItem())->getDefense();
     return val;
+}
+
+int Player::getEnchantProtection() {
+    int n = 0;
+    for (int i = 0; i < NUM_ARMOR; i++)
+        if (isArmorItem(armor[i])) n += enchGet(armor[i].ench, E_PROTECTION);
+    return n;
+}
+
+int Player::getFeatherFalling() {
+    int n = 0;
+    for (int i = 0; i < NUM_ARMOR; i++)
+        if (isArmorItem(armor[i])) n += enchGet(armor[i].ench, E_FEATHER_FALLING);
+    return n;
 }
 
 void Player::hurtArmor(int dmg) {
